@@ -6,8 +6,8 @@ its own root daemon (`s10su`).
 
 Nothing is flashed. The bootloader stays locked. A reboot restores stock.
 
-For target requirements, All files access setup, toolchain settings, test
-results, and known issues, see the [root README](../README.md).
+For screenshots, target requirements, All files access setup, toolchain
+settings, test results, and known issues, see the [root README](../README.md).
 
 ## UI
 

@@ -113,6 +113,25 @@ class SuperuserRequestActivity : ComponentActivity() {
             }
         }
         if (label.isNullOrBlank()) {
+            try {
+                val pkgs = pm.getPackagesForUid(uid)
+                val match = pkgs?.firstOrNull { p ->
+                    try {
+                        pm.getApplicationInfo(p, 0).uid == uid
+                    } catch (_: PackageManager.NameNotFoundException) {
+                        false
+                    }
+                }
+                if (match != null) {
+                    val info = pm.getApplicationInfo(match, 0)
+                    packageName = match
+                    label = info.loadLabel(pm).toString()
+                    drawable = info.loadIcon(pm)
+                }
+            } catch (_: Throwable) {
+            }
+        }
+        if (label.isNullOrBlank()) {
             label = "UID $uid"
             drawable = pm.defaultActivityIcon
         }

@@ -9,6 +9,19 @@ repository contains an Android app and the open-source exploit port it runs.
 > only on a phone you own and can recover. Nothing is flashed. A reboot
 > restores stock.
 
+## Screenshots
+
+<table>
+<tr>
+<td align="center"><img src="docs/screenshots/home.png" width="300" alt="S10 Root Home screen"><br>Home</td>
+<td align="center"><img src="docs/screenshots/root.png" width="300" alt="Root shell"><br>Root shell</td>
+</tr>
+<tr>
+<td align="center"><img src="docs/screenshots/prompt.png" width="300" alt="Superuser request prompt"><br>Superuser request</td>
+<td align="center"><img src="docs/screenshots/superuser.png" width="300" alt="Superuser grants"><br>Superuser</td>
+</tr>
+</table>
+
 ## Status
 
 - Target: `SM-G973U1` (`beyond1qlteue`), build
@@ -27,6 +40,7 @@ repository contains an Android app and the open-source exploit port it runs.
 | --- | --- |
 | `s10root/` | Android app (Kotlin, Jetpack Compose, Miuix): root and superuser UI, Shizuku shell service, built-in Temp Root manager (`s10su`), and `/system/bin` mirror helper (`s10binmgr`). |
 | `s10ghostlock-port/` | Open-source C port of the GhostLock chain for the target kernel. |
+| `docs/screenshots/` | App screenshots used in this README. |
 | `build.sh` | Builds the exploit port and then the app. |
 
 ## How it works
@@ -156,8 +170,8 @@ On the target `SM-G973U1`:
 
 - One-tap root from a clean boot completes and starts the built-in daemon.
 - Root shell commands run as `uid=0(root)`.
-- Root Checker Basic triggers the Allow prompt and passes its root check after
-  you tap **Grant**.
+- Root Checker triggers the Allow prompt and passes its root check after you
+  tap **Grant**.
 - Concurrent `su` calls from one app share one prompt and one decision.
 - **Reboot to remove root** reboots the phone. Root, the daemon, and all
   mounts are gone after reboot.
