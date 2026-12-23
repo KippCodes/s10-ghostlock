@@ -81,8 +81,10 @@ The script builds:
 1. `s10ghostlock-port/out/s10ghostlock_s10`
 2. `s10root/s10root.apk`
 
-A GitHub Actions workflow in `.github/workflows/build.yml` runs the same
-clean-clone build on pushes and pull requests.
+The Build workflow in `.github/workflows/build.yml` runs the same clean-clone
+build on pushes and pull requests and uploads a debug-signed APK artifact.
+The Release workflow in `.github/workflows/release.yml` publishes a signed
+GitHub Release when you push a version tag.
 
 ### Toolchain settings
 
@@ -96,6 +98,8 @@ The build scripts accept these environment variables:
 | `NDK_ROOT` | NDK root for both build scripts. It takes priority over `ANDROID_NDK_HOME` and `ANDROID_NDK_ROOT`. |
 | `S10ROOT_TOOLCHAIN` | Portable toolchain folder. Default: `$HOME/.cache/s10root-toolchain`. |
 | `S10ROOT_JDK`, `S10ROOT_BUILD_TOOLS`, `S10ROOT_PLATFORM_DIR`, `S10ROOT_NDK` | Explicit paths for individual app build tools. |
+| `S10ROOT_VERSION_NAME`, `S10ROOT_VERSION_CODE` | Optional version overrides for the app manifest. |
+| `S10ROOT_KEYSTORE`, `S10ROOT_KEYSTORE_PASSWORD`, `S10ROOT_KEY_ALIAS`, `S10ROOT_KEY_PASSWORD` | Optional release signing settings. Without them, the build uses a local debug key. |
 
 The app script also accepts this portable toolchain layout:
 
@@ -109,6 +113,44 @@ $HOME/.cache/s10root-toolchain/
 
 If `ANDROID_HOME`, `ANDROID_NDK_HOME`, and `JAVA_HOME` are set, you do not need
 this layout.
+
+## Releases
+
+Push a version tag to build and publish a signed GitHub Release:
+
+```bash
+git tag v1.0.0
+git push origin v1.0.0
+```
+
+Tags must look like `vMAJOR.MINOR.PATCH`. The tag sets the app version. For
+example, `v1.0.0` gives version name `1.0.0` and version code `10000`
+(`major * 10000 + minor * 100 + patch`). Minor and patch must be 0-99, and
+the version code must fit the Android limit.
+
+The release workflow builds the exploit and app, signs the APK, checks the
+package name and version, and uploads `s10root-<version>.apk` and
+`SHA256SUMS` to the GitHub Release.
+
+### Release signing
+
+Release builds use repository secrets:
+
+| Secret | Purpose |
+| --- | --- |
+| `RELEASE_KEYSTORE_BASE64` | Base64-encoded PKCS12 or JKS release keystore |
+| `RELEASE_KEYSTORE_PASSWORD` | Keystore password |
+| `RELEASE_KEY_ALIAS` | Key alias in the keystore |
+| `RELEASE_KEY_PASSWORD` | Key password |
+
+If a secret is missing, the release job fails. Keep a safe backup of the
+keystore and passwords. Without the same key, future APKs cannot update an
+installed copy in place.
+
+For local release testing, set `S10ROOT_KEYSTORE`, `S10ROOT_KEYSTORE_PASSWORD`,
+`S10ROOT_KEY_ALIAS`, and `S10ROOT_KEY_PASSWORD` before you run `./build.sh`.
+Set `S10ROOT_VERSION_NAME` and `S10ROOT_VERSION_CODE` to override the manifest
+version.
 
 ## Install and use
 

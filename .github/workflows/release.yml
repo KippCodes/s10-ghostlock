@@ -1,0 +1,136 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Install Android SDK packages
+        run: |
+          SDKMANAGER=$(command -v sdkmanager || true)
+          if [ -z "$SDKMANAGER" ]; then
+            SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+            SDKMANAGER=$(find "$SDK_ROOT/cmdline-tools" -path '*/bin/sdkmanager' -type f | sort -V | tail -n 1)
+          fi
+          test -n "$SDKMANAGER"
+          yes | "$SDKMANAGER" --licenses >/dev/null || true
+          "$SDKMANAGER" --install "platforms;android-35" "build-tools;35.0.0" "ndk;27.2.12479018"
+
+      - name: Install build utilities
+        run: sudo apt-get update && sudo apt-get install -y zip unzip
+
+      - name: Validate version tag
+        id: version
+        run: |
+          TAG="${GITHUB_REF_NAME}"
+          if ! [[ "$TAG" =~ ^v(0|[1-9][0-9]{0,5})\.(0|[1-9][0-9]?)\.(0|[1-9][0-9]?)$ ]]; then
+            echo "Tag must look like vMAJOR.MINOR.PATCH, for example v1.0.0" >&2
+            echo "Minor and patch must be 0-99." >&2
+            exit 1
+          fi
+          MAJOR=${BASH_REMATCH[1]}
+          MINOR=${BASH_REMATCH[2]}
+          PATCH=${BASH_REMATCH[3]}
+          VERSION_NAME="${MAJOR}.${MINOR}.${PATCH}"
+          VERSION_CODE=$((10#$MAJOR * 10000 + 10#$MINOR * 100 + 10#$PATCH))
+          if (( VERSION_CODE < 1 || VERSION_CODE > 2100000000 )); then
+            echo "Version code $VERSION_CODE is outside the Android limit" >&2
+            exit 1
+          fi
+          echo "version_name=$VERSION_NAME" >> "$GITHUB_OUTPUT"
+          echo "version_code=$VERSION_CODE" >> "$GITHUB_OUTPUT"
+
+      - name: Decode release keystore
+        env:
+          KEYSTORE_BASE64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
+        run: |
+          if [ -z "$KEYSTORE_BASE64" ]; then
+            echo "Missing RELEASE_KEYSTORE_BASE64 repository secret." >&2
+            echo "See README.md > Releases for signing setup." >&2
+            exit 1
+          fi
+          printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/release.keystore"
+          chmod 600 "$RUNNER_TEMP/release.keystore"
+
+      - name: Build signed release
+        env:
+          S10ROOT_VERSION_NAME: ${{ steps.version.outputs.version_name }}
+          S10ROOT_VERSION_CODE: ${{ steps.version.outputs.version_code }}
+          S10ROOT_KEYSTORE_PASSWORD: ${{ secrets.RELEASE_KEYSTORE_PASSWORD }}
+          S10ROOT_KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
+          S10ROOT_KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
+        run: |
+          SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          export ANDROID_HOME="$SDK_ROOT"
+          export ANDROID_NDK_HOME="$SDK_ROOT/ndk/27.2.12479018"
+          export S10ROOT_KEYSTORE="$RUNNER_TEMP/release.keystore"
+          ./build.sh
+
+      - name: Verify release APK
+        env:
+          VERSION_NAME: ${{ steps.version.outputs.version_name }}
+          VERSION_CODE: ${{ steps.version.outputs.version_code }}
+        run: |
+          SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          AAPT2="$SDK_ROOT/build-tools/35.0.0/aapt2"
+          APKSIGNER="$SDK_ROOT/build-tools/35.0.0/apksigner"
+          BADGING=$("$AAPT2" dump badging s10root/s10root.apk)
+          printf '%s\n' "$BADGING" | head -n 4
+          EXPECTED="package: name='com.beyond1q.s10root' versionCode='${VERSION_CODE}' versionName='${VERSION_NAME}'"
+          printf '%s\n' "$BADGING" | grep -Fq "$EXPECTED" || {
+            echo "APK package or version does not match the tag" >&2
+            exit 1
+          }
+          CERTS=$("$APKSIGNER" verify --verbose --print-certs s10root/s10root.apk)
+          printf '%s\n' "$CERTS"
+          if printf '%s\n' "$CERTS" | grep -q "Signer #1 certificate DN: CN=S10 Root Debug"; then
+            echo "Release APK was signed with the debug key" >&2
+            exit 1
+          fi
+          mkdir -p dist
+          cp s10root/s10root.apk "dist/s10root-${VERSION_NAME}.apk"
+          (cd dist && sha256sum "s10root-${VERSION_NAME}.apk" > SHA256SUMS)
+
+      - name: Create GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION_NAME: ${{ steps.version.outputs.version_name }}
+        run: |
+          TAG="${GITHUB_REF_NAME}"
+          NOTES="$RUNNER_TEMP/release-notes.md"
+          cat > "$NOTES" <<EOF
+          ## S10 Root v${VERSION_NAME}
+
+          Built automatically from tag ${TAG}.
+
+          - APK: s10root-${VERSION_NAME}.apk
+          - Package: com.beyond1q.s10root
+          - Target: SM-G973U1, build SP1A.210812.016.G973U1UEU9IXE1
+          - Requires Android 12+, Shizuku in shell mode, and All files access
+
+          **Experimental software.** A wrong build or bad offset can crash or reboot the phone. Nothing is flashed; a reboot restores stock.
+          EOF
+          gh release create "$TAG" "dist/s10root-${VERSION_NAME}.apk" "dist/SHA256SUMS" \
+            --title "S10 Root v${VERSION_NAME}" \
+            --notes-file "$NOTES" \
+            --verify-tag \
+            --repo "$GITHUB_REPOSITORY"

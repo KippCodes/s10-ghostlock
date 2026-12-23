@@ -55,6 +55,20 @@ done
 export JAVA_HOME="$JDK"
 export PATH="$JDK/bin:$PATH"
 
+VERSION_ARGS=()
+if [ -n "${S10ROOT_VERSION_NAME:-}" ] || [ -n "${S10ROOT_VERSION_CODE:-}" ]; then
+    VERSION_ARGS+=(--replace-version)
+fi
+if [ -n "${S10ROOT_VERSION_NAME:-}" ]; then
+    VERSION_ARGS+=(--version-name "$S10ROOT_VERSION_NAME")
+fi
+if [ -n "${S10ROOT_VERSION_CODE:-}" ]; then
+    case "$S10ROOT_VERSION_CODE" in
+        ''|*[!0-9]*) echo "S10ROOT_VERSION_CODE must be a positive integer" >&2; exit 1 ;;
+    esac
+    VERSION_ARGS+=(--version-code "$S10ROOT_VERSION_CODE")
+fi
+
 # Open-source port + built-in root daemon (no Magisk, no prebuilt exploit).
 EXPLOIT="$PROJECT_ROOT/s10ghostlock-port/out/s10ghostlock_s10"
 [ -f "$EXPLOIT" ] || { echo "missing exploit binary: $EXPLOIT (run s10ghostlock-port/build.sh first, or ./build.sh from the repo root)" >&2; exit 1; }
@@ -126,7 +140,8 @@ mv "$BUILD/manifest.txt" "$BUILD/payload/manifest.txt"
     -R "$BUILD/res/res.zip" \
     -A "$BUILD/assets" \
     --java "$BUILD/gen" \
-    --auto-add-overlay
+    --auto-add-overlay \
+    "${VERSION_ARGS[@]}"
 
 # ---------------------------------------------------------------- java + dex
 
@@ -161,18 +176,35 @@ cp "$BUILD/apk/unsigned.apk" "$BUILD/apk/unaligned.apk"
 
 "$BT/zipalign" -f -p 4 "$BUILD/apk/unaligned.apk" "$BUILD/apk/aligned.apk"
 
-KEYSTORE="$HERE/debug.keystore"
-if [ ! -f "$KEYSTORE" ]; then
-    "$JDK/bin/keytool" -genkeypair \
-        -keystore "$KEYSTORE" \
-        -storepass android -keypass android \
-        -alias s10root -keyalg RSA -keysize 2048 -validity 10000 \
-        -dname "CN=S10 Root Debug,O=Beyond1Q,C=US" >/dev/null 2>&1
+if [ -n "${S10ROOT_KEYSTORE:-}" ]; then
+    KEYSTORE=$S10ROOT_KEYSTORE
+    [ -f "$KEYSTORE" ] || { echo "missing release keystore: $KEYSTORE" >&2; exit 1; }
+    [ -n "${S10ROOT_KEYSTORE_PASSWORD:-}" ] || { echo "missing S10ROOT_KEYSTORE_PASSWORD for release signing" >&2; exit 1; }
+    [ -n "${S10ROOT_KEY_ALIAS:-}" ] || { echo "missing S10ROOT_KEY_ALIAS for release signing" >&2; exit 1; }
+    KEY_ALIAS=$S10ROOT_KEY_ALIAS
+    KS_PASS_ARG="env:S10ROOT_KEYSTORE_PASSWORD"
+    if [ -n "${S10ROOT_KEY_PASSWORD:-}" ]; then
+        KEY_PASS_ARG="env:S10ROOT_KEY_PASSWORD"
+    else
+        KEY_PASS_ARG="$KS_PASS_ARG"
+    fi
+else
+    KEYSTORE="$HERE/debug.keystore"
+    KEY_ALIAS=s10root
+    if [ ! -f "$KEYSTORE" ]; then
+        "$JDK/bin/keytool" -genkeypair \
+            -keystore "$KEYSTORE" \
+            -storepass android -keypass android \
+            -alias s10root -keyalg RSA -keysize 2048 -validity 10000 \
+            -dname "CN=S10 Root Debug,O=Beyond1Q,C=US" >/dev/null 2>&1
+    fi
+    KS_PASS_ARG="pass:android"
+    KEY_PASS_ARG="pass:android"
 fi
 
 "$BT/apksigner" sign \
-    --ks "$KEYSTORE" --ks-key-alias s10root \
-    --ks-pass pass:android --key-pass pass:android \
+    --ks "$KEYSTORE" --ks-key-alias "$KEY_ALIAS" \
+    --ks-pass "$KS_PASS_ARG" --key-pass "$KEY_PASS_ARG" \
     --min-sdk-version 31 \
     --v1-signing-enabled true --v2-signing-enabled true --v3-signing-enabled true \
     --out "$OUT" \

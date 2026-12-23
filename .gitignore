@@ -6,8 +6,11 @@
 /s10root/native/s10binmgr
 /s10ghostlock-port/out/
 
-# Local signing keys and Android tooling
+# Release output, local signing keys, and Android tooling
+/dist/
+/.signing/
 *.keystore
+*.jks
 local.properties
 .gradle/
 .idea/
