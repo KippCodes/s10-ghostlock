@@ -18,7 +18,8 @@ repository contains an Android app and the open-source exploit port it runs.
   device.
 - Other models, builds, and kernels are not supported.
 - Deep suspend and long-run stability are still under test. See
-  [`s10ghostlock-port/README.md`](s10ghostlock-port/README.md).
+  [`s10ghostlock-port/README.md`](s10ghostlock-port/README.md) and
+  [Known issues](#known-issues).
 
 ## Repository layout
 
@@ -158,13 +159,17 @@ version.
 
 ## Install and use
 
+Download the latest signed APK (`s10root-<version>.apk`) from the
+[Releases page](https://github.com/KippCodes/s10-ghostlock/releases), or
+[build it from source](#build) and run:
+
 ```bash
 adb install -r s10root/s10root.apk
 ```
 
 The package ID is `com.beyond1q.s10root`. If you installed an earlier preview
-build, uninstall it first. Android installs this as a separate app and does not
-upgrade the old one in place.
+build signed with a different key, uninstall it first; Android cannot update
+it in place.
 
 1. Open Shizuku and start it from **Wireless debugging** (shell mode).
 2. Open **S10 Root** and grant the Shizuku permission request.
@@ -174,9 +179,14 @@ upgrade the old one in place.
    The app needs this permission to read the grant store under
    `/sdcard/.s10root-su` and to save Allow/Deny responses.
 4. Tap **Root this phone** on the Home screen.
-5. When the app shows **Root active**, open the **Root** screen to run commands or
-   manage superuser grants.
-6. Reboot the phone to drop root and remove all mounts.
+5. When the app shows **Root active**, open the **Root** screen to run commands
+   or open **Superuser** to manage grants.
+6. When another app asks for root, S10 Root opens an Allow/Deny prompt. Pick a
+   duration (10 minutes to 24 hours, or **Forever**), then tap **Grant** or
+   **Deny**.
+7. Reboot the phone to drop root and remove all mounts. A normal reboot works.
+   The Home screen also has a **Reboot to remove root** button (see
+   [Known issues](#known-issues)).
 
 You can also grant all-files access over adb:
 
@@ -191,15 +201,32 @@ Apps that were already running before root may need a restart to see `su`.
 On the target `SM-G973U1`:
 
 - One-tap root from a clean boot completes and starts the built-in daemon.
-- Root shell commands return `uid=0(root)`.
-- Root Checker Basic triggers the Allow/Deny prompt. Granting access lets it
-  pass the root check.
+- The Home screen shows the device cards, target check, and Shizuku bridge.
+  **Copy details** copies the full device details to the clipboard.
+- The **Root** screen runs commands as `uid=0(root)` (`id` works), clears the
+  command field, and disables **Run command** when the field is empty.
+- Unknown apps trigger the Allow/Deny prompt. A grant appears in the
+  **Superuser** screen with its expiry time, and **Revoke** removes it.
+- Concurrent `su` calls from one app share one prompt and one decision. With
+  four waiting Root Checker calls, one prompt opened and the grant store got
+  one row.
 - Java `Runtime.exec("su")` from an app process returns `uid=0(root)` after the
   zygote namespace mirror is built.
-- Revoking a grant rewrites the grant store.
 
 These results come from one device and one firmware build. They are not a
 guarantee for other devices or long-term stability.
+
+## Known issues
+
+- Root Checker Basic triggers the Allow prompt and the grant is saved, but
+  after you tap **Grant** it still shows "Sorry! Root access is not properly
+  installed on this device." The cause is not yet known.
+- After the Allow/Deny prompt closes, Android can return to S10 Root instead
+  of the app that asked for root.
+- A real button-triggered reboot with **Reboot to remove root** has not been
+  confirmed yet. Use a normal phone reboot to remove root.
+- Some secondary actions, such as Logs copy, terminal error output, and the
+  prompt timeout, are not verified yet.
 
 ## Safety and limitations
 
@@ -213,6 +240,11 @@ guarantee for other devices or long-term stability.
   normal app domain on this firmware.
 - SELinux is set permissive while root is active. Reboot to restore enforcing
   mode.
+- The superuser grant store is on shared storage. `/sdcard/.s10root-su` and
+  its `req`, `resp`, and `grants.db` entries are created with modes 0777 and
+  0666. Any app with All files access can edit `grants.db` and grant itself
+  root, so the Allow/Deny prompt is not a security boundary against those
+  apps.
 
 ## License
 

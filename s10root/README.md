@@ -6,8 +6,8 @@ its own root daemon (`s10su`).
 
 Nothing is flashed. The bootloader stays locked. A reboot restores stock.
 
-For target requirements, All files access setup, toolchain settings, and test
-results, see the [root README](../README.md).
+For target requirements, All files access setup, toolchain settings, test
+results, and known issues, see the [root README](../README.md).
 
 ## UI
 
@@ -29,8 +29,10 @@ The floating navigation bar has four tabs:
   field, **Run command**, and monospaced terminal output for the root shell.
   No Magisk, no KernelSU.
 - **Superuser**: apps that asked for root, with the grant policy, expiry, and
-  **Revoke**. The Allow/Deny prompt uses a Miuix centered dialog and the same
-  duration choices as before.
+  **Revoke**. The Allow/Deny prompt uses a Miuix centered dialog with ten
+  duration choices: **Forever**, 10 minutes, 20 minutes, 30 minutes, 1 hour,
+  2 hours, 4 hours, 8 hours, 12 hours, and 24 hours. Concurrent requests from
+  one app share one prompt.
 - **Logs**: the full diagnostic activity log with **Copy** in the top bar.
 
 The app project is built with Gradle 9.7.0, Android Gradle Plugin 9.3.1,
@@ -64,10 +66,13 @@ exploit: SELinux blocks `/dev/ashmem`, `perf_event_open`, and tracefs there.
 - Auto-allowed: root, shell (2000), the S10 Root app UID, and the Shizuku app
   UID. Other UIDs are checked against `/sdcard/.s10root-su/grants.db`; unknown
   apps open `SuperuserRequestActivity` for Allow/Deny, and the decision is
-  written to `/sdcard/.s10root-su/resp/<nonce>`. The daemon launches the
-  prompt with `toybox_vendor runcon u:r:shell:s0 cmd activity start-activity`
-  because it runs in the kernel SELinux domain, where `cmd activity` is not
-  reachable directly.
+  written to `/sdcard/.s10root-su/resp/<nonce>`. Prompt handling is serialized
+  with a lock file, and the grant is checked again after waiting, so concurrent
+  `su` calls from one app share one prompt and decision. The daemon launches
+  the prompt with
+  `toybox_vendor runcon u:r:shell:s0 cmd activity start-activity`, because it
+  runs in the kernel SELinux domain, where `cmd activity` is not reachable
+  directly.
 - `ShellUserService` verifies `/system_ext/bin/su -c id` (uid 0, kernel
   context), reports SELinux/bootloader state, and the app shows `Root active`.
 - The app checks root with `/system_ext/bin/su -c id` from the
@@ -76,7 +81,12 @@ exploit: SELinux blocks `/dev/ashmem`, `perf_event_open`, and tracefs there.
 - The root helper loop claims `/sdcard/cmd.sh` atomically with `mv` to
   `/sdcard/cmd.run`, and `rootd_setup.sh` holds `/dev/.s10root.lock`, so only
   one setup run executes even if two helper loops are alive.
-- Reboot removes root, the daemon, and all mounts.
+- On the Home screen, **Reboot to remove root** asks for confirmation and runs
+  `toybox_vendor runcon u:r:shell:s0 /system/bin/setprop sys.powerctl reboot`
+  through the root shell, because Samsung DEFEX blocks `/system/bin/reboot` in
+  the root domain. The command path returns success, but a real
+  button-triggered reboot is not confirmed yet.
+- A normal reboot removes root, the daemon, and all mounts.
 
 No closed exploit binary, Magisk, or KernelSU is bundled or used.
 

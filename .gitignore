@@ -22,3 +22,28 @@ local.properties
 # Editor and OS files
 .DS_Store
 *~
+
+# Local research, firmware, and scratch files (not part of this repository)
+/.local-archive/
+/firmware/
+/g975u/
+/grant_root.sh
+/magisk_env/
+/patched/
+/recon/
+/refs/
+/root_s10.sh
+/s10approot-test/
+/s10root-app/
+/xda/
+/s10root/payload/shizuku_root.sh
+/s10root/payload/shizuku_setup.sh
+/s10root/payload/su_prompt_setup.sh
+/s10root/third_party/
+/s10ghostlock-port/build_stage2.sh
+/s10ghostlock-port/re/
+/s10ghostlock-port/src/decomp/
+/s10ghostlock-port/src/ref/
+/s10ghostlock-port/src/stage2_native_s10.c
+/s10ghostlock-port/src/targets/
+/s10ghostlock-port/src/trigger_port.c

@@ -30,11 +30,11 @@ License 2.0 text is in [`LICENSE`](LICENSE).
 The exploit port and app were developed with reference to public GhostLock
 research and device-port projects, including:
 
-- GhostLock-Galaxy
-- ghostlock-cve-2026-43499-4.19-k40
-- ghostlock-z3q
-- mrx-w09-ghostlock
-- Root My Galaxy Payloads
+- [GhostLock-Galaxy](https://github.com/wxxsfxyzm/GhostLock-Galaxy)
+- [ghostlock-cve-2026-43499-4.19-k40](https://github.com/yijiacloud/ghostlock-cve-2026-43499-4.19-k40)
+- [ghostlock-z3q](https://github.com/theDavidweng/ghostlock-z3q)
+- [mrx-w09-ghostlock](https://gitlab.com/0ch4/mrx-w09-ghostlock)
+- [Root My Galaxy Payloads](https://github.com/BuSung-dev/Root-My-Galaxy-Payloads)
 - Aster / APatch Miuix UI (GPL-3.0; reviewed for the general Miuix shell layout and screen structure; no source or assets are bundled, and the S10 Root Compose UI is independently written with the Miuix library)
 
 Those projects are not bundled in this repository. Aster is licensed under

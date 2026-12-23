@@ -10,6 +10,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/file.h>
 #include <sys/socket.h>
 #include <sys/stat.h>
 #include <sys/types.h>
@@ -301,6 +302,28 @@ static int prompt_user(uid_t uid) {
     return 0;
 }
 
+static int lock_prompts(void) {
+    int fd = open("/dev/.s10root/prompt.lock", O_CREAT | O_RDWR | O_CLOEXEC, 0666);
+    if (fd < 0) {
+        fd = open(STORE_DIR "/.prompt.lock", O_CREAT | O_RDWR | O_CLOEXEC, 0666);
+    }
+    if (fd < 0) return -1;
+    while (flock(fd, LOCK_EX) != 0) {
+        if (errno != EINTR) {
+            close(fd);
+            return -1;
+        }
+    }
+    return fd;
+}
+
+static void unlock_prompts(int fd) {
+    if (fd >= 0) {
+        flock(fd, LOCK_UN);
+        close(fd);
+    }
+}
+
 static int authorize(uid_t uid, uid_t own_uid, uid_t shizuku_uid) {
     if (uid == 0 || uid == 2000) return 1;
     if (own_uid != (uid_t)-1 && uid == own_uid) return 1;
@@ -308,7 +331,23 @@ static int authorize(uid_t uid, uid_t own_uid, uid_t shizuku_uid) {
     int r = check_grants(uid);
     if (r == 1) return 1;
     if (r == 0) return 0;
-    return prompt_user(uid);
+    /* Concurrent su calls from one app must share a single prompt and
+     * decision. Wait for the active prompt, then check the grant again. */
+    int lockfd = lock_prompts();
+    if (lockfd >= 0) {
+        r = check_grants(uid);
+        if (r == 1) {
+            unlock_prompts(lockfd);
+            return 1;
+        }
+        if (r == 0) {
+            unlock_prompts(lockfd);
+            return 0;
+        }
+    }
+    int allowed = prompt_user(uid);
+    unlock_prompts(lockfd);
+    return allowed;
 }
 
 static int send_fds(int sock, int fds[PASS_FDS]) {
