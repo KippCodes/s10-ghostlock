@@ -27,7 +27,6 @@ The floating navigation bar has four tabs:
   latest-event preview.
 - **Root**: root status card with daemon PID and refresh, plus a Miuix text
   field, **Run command**, and monospaced terminal output for the root shell.
-  No Magisk, no KernelSU.
 - **Superuser**: apps that asked for root, with the grant policy, expiry, and
   **Revoke**. The Allow/Deny prompt uses a Miuix centered dialog with ten
   duration choices: **Forever**, 10 minutes, 20 minutes, 30 minutes, 1 hour,
@@ -84,9 +83,8 @@ exploit: SELinux blocks `/dev/ashmem`, `perf_event_open`, and tracefs there.
 - On the Home screen, **Reboot to remove root** asks for confirmation and runs
   `toybox_vendor runcon u:r:shell:s0 /system/bin/setprop sys.powerctl reboot`
   through the root shell, because Samsung DEFEX blocks `/system/bin/reboot` in
-  the root domain. The command path returns success, but a real
-  button-triggered reboot is not confirmed yet.
-- A normal reboot removes root, the daemon, and all mounts.
+  the root domain. The phone reboots, and root, the daemon, and all mounts are
+  gone.
 
 No closed exploit binary, Magisk, or KernelSU is bundled or used.
 

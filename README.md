@@ -19,7 +19,7 @@ repository contains an Android app and the open-source exploit port it runs.
 - Other models, builds, and kernels are not supported.
 - Deep suspend and long-run stability are still under test. See
   [`s10ghostlock-port/README.md`](s10ghostlock-port/README.md) and
-  [Known issues](#known-issues).
+  [Safety and limitations](#safety-and-limitations).
 
 ## Repository layout
 
@@ -42,8 +42,7 @@ repository contains an Android app and the open-source exploit port it runs.
 5. Other apps ask for root through `s10su`. Unknown apps get an Allow/Deny
    prompt.
 
-No closed exploit binary, Magisk, or KernelSU is used. Root, mounts, and daemon
-state stay in memory only.
+No closed exploit binary, Magisk, or KernelSU is used.
 
 ## Requirements
 
@@ -86,90 +85,46 @@ The script builds:
 
 The Build workflow in `.github/workflows/build.yml` runs the same clean-clone
 build on pushes and pull requests and uploads a debug-signed APK artifact.
-The Release workflow in `.github/workflows/release.yml` publishes a signed
-GitHub Release when you push a version tag.
 
 ### Toolchain settings
 
-The build scripts accept these environment variables:
-
-| Variable | Purpose |
-| --- | --- |
-| `ANDROID_HOME` or `ANDROID_SDK_ROOT` | Android SDK root. The app needs `platforms/android-37.0` and `build-tools/36.1.0`. |
-| `ANDROID_NDK_HOME` or `ANDROID_NDK_ROOT` | Android NDK r27c root. |
-| `JAVA_HOME` | JDK 21+ root. Older JDKs are skipped if the portable JDK 21 is present. |
-| `NDK_ROOT` | NDK root for both build scripts. It takes priority over `ANDROID_NDK_HOME` and `ANDROID_NDK_ROOT`. |
-| `S10ROOT_TOOLCHAIN` | Portable toolchain folder. Default: `$HOME/.cache/s10root-toolchain`. |
-| `S10ROOT_JDK`, `S10ROOT_BUILD_TOOLS`, `S10ROOT_NDK` | Explicit paths for individual app build tools. |
-| `S10ROOT_VERSION_NAME`, `S10ROOT_VERSION_CODE` | Optional version overrides for the app. |
-| `S10ROOT_KEYSTORE`, `S10ROOT_KEYSTORE_PASSWORD`, `S10ROOT_KEY_ALIAS`, `S10ROOT_KEY_PASSWORD` | Optional release signing settings. Without them, the build uses a local debug key. |
-
-The app script also accepts this portable toolchain layout:
-
-```text
-$HOME/.cache/s10root-toolchain/
-├── jdk21/
-├── gradle-9.7.0/          (optional; otherwise gradlew downloads it)
-├── sdk/
-│   ├── platforms/android-37.0/
-│   └── build-tools/36.1.0/
-└── android-ndk-r27c/
-```
-
-If `ANDROID_HOME`, `ANDROID_NDK_HOME`, and `JAVA_HOME` are set, you do not need
-this layout.
+Both build scripts find the NDK with `NDK_ROOT`, `ANDROID_NDK_HOME`,
+`ANDROID_NDK_ROOT`, or `$HOME/.cache/s10root-toolchain/android-ndk-r27c`. The
+app script also uses `ANDROID_HOME` (or `ANDROID_SDK_ROOT`) and `JAVA_HOME`
+(JDK 21+), and checks the portable folder `$HOME/.cache/s10root-toolchain`
+(override with `S10ROOT_TOOLCHAIN`) for `jdk21/`, `gradle-9.7.0/`, and `sdk/`.
+Individual app tool paths can be set with `S10ROOT_JDK`,
+`S10ROOT_BUILD_TOOLS`, and `S10ROOT_NDK`. `S10ROOT_VERSION_NAME` and
+`S10ROOT_VERSION_CODE` override the app version. Without a release keystore,
+the build uses a local debug key.
 
 ## Releases
 
-Push a version tag to build and publish a signed GitHub Release:
+The Release workflow in `.github/workflows/release.yml` builds, signs, and
+publishes a GitHub Release when you push a version tag such as `v1.0.0`. The
+tag sets the app version: `v1.0.0` gives version name `1.0.0` and version code
+`10000` (`major * 10000 + minor * 100 + patch`; minor and patch are 0-99).
+Each release contains `s10root-<version>.apk` and `SHA256SUMS`.
 
-```bash
-git tag v1.0.0
-git push origin v1.0.0
-```
-
-Tags must look like `vMAJOR.MINOR.PATCH`. The tag sets the app version. For
-example, `v1.0.0` gives version name `1.0.0` and version code `10000`
-(`major * 10000 + minor * 100 + patch`). Minor and patch must be 0-99, and
-the version code must fit the Android limit.
-
-The release workflow builds the exploit and app, signs the APK, checks the
-package name and version, and uploads `s10root-<version>.apk` and
-`SHA256SUMS` to the GitHub Release.
-
-### Release signing
-
-Release builds use repository secrets:
-
-| Secret | Purpose |
-| --- | --- |
-| `RELEASE_KEYSTORE_BASE64` | Base64-encoded PKCS12 or JKS release keystore |
-| `RELEASE_KEYSTORE_PASSWORD` | Keystore password |
-| `RELEASE_KEY_ALIAS` | Key alias in the keystore |
-| `RELEASE_KEY_PASSWORD` | Key password |
-
-If a secret is missing, the release job fails. Keep a safe backup of the
-keystore and passwords. Without the same key, future APKs cannot update an
-installed copy in place.
-
-For local release testing, set `S10ROOT_KEYSTORE`, `S10ROOT_KEYSTORE_PASSWORD`,
+Release builds use the repository secrets `RELEASE_KEYSTORE_BASE64` (a
+Base64-encoded PKCS12 or JKS keystore), `RELEASE_KEYSTORE_PASSWORD`,
+`RELEASE_KEY_ALIAS`, and `RELEASE_KEY_PASSWORD`. The job fails if a secret is
+missing. Keep a safe backup of the keystore and
+passwords; without the same key, future APKs cannot update an installed copy.
+For local release builds, set `S10ROOT_KEYSTORE`, `S10ROOT_KEYSTORE_PASSWORD`,
 `S10ROOT_KEY_ALIAS`, and `S10ROOT_KEY_PASSWORD` before you run `./build.sh`.
-Set `S10ROOT_VERSION_NAME` and `S10ROOT_VERSION_CODE` to override the manifest
-version.
 
 ## Install and use
 
 Download the latest signed APK (`s10root-<version>.apk`) from the
 [Releases page](https://github.com/KippCodes/s10-ghostlock/releases), or
-[build it from source](#build) and run:
+[build it from source](#build) (`s10root/s10root.apk`). Install it with:
 
 ```bash
-adb install -r s10root/s10root.apk
+adb install -r <apk-file>
 ```
 
-The package ID is `com.beyond1q.s10root`. If you installed an earlier preview
-build signed with a different key, uninstall it first; Android cannot update
-it in place.
+The package ID is `com.beyond1q.s10root`.
 
 1. Open Shizuku and start it from **Wireless debugging** (shell mode).
 2. Open **S10 Root** and grant the Shizuku permission request.
@@ -184,9 +139,8 @@ it in place.
 6. When another app asks for root, S10 Root opens an Allow/Deny prompt. Pick a
    duration (10 minutes to 24 hours, or **Forever**), then tap **Grant** or
    **Deny**.
-7. Reboot the phone to drop root and remove all mounts. A normal reboot works.
-   The Home screen also has a **Reboot to remove root** button (see
-   [Known issues](#known-issues)).
+7. Reboot the phone to drop root and remove all mounts. Tap **Reboot to remove
+   root** on the Home screen and confirm, or use a normal reboot.
 
 You can also grant all-files access over adb:
 
@@ -201,15 +155,12 @@ Apps that were already running before root may need a restart to see `su`.
 On the target `SM-G973U1`:
 
 - One-tap root from a clean boot completes and starts the built-in daemon.
-- The Home screen shows the device cards, target check, and Shizuku bridge.
-  **Copy details** copies the full device details to the clipboard.
-- The **Root** screen runs commands as `uid=0(root)` (`id` works), clears the
-  command field, and disables **Run command** when the field is empty.
-- Unknown apps trigger the Allow/Deny prompt. A grant appears in the
-  **Superuser** screen with its expiry time, and **Revoke** removes it.
-- Concurrent `su` calls from one app share one prompt and one decision. With
-  four waiting Root Checker calls, one prompt opened and the grant store got
-  one row.
+- Root shell commands run as `uid=0(root)`.
+- Root Checker Basic triggers the Allow prompt and passes its root check after
+  you tap **Grant**.
+- Concurrent `su` calls from one app share one prompt and one decision.
+- **Reboot to remove root** reboots the phone. Root, the daemon, and all
+  mounts are gone after reboot.
 - Java `Runtime.exec("su")` from an app process returns `uid=0(root)` after the
   zygote namespace mirror is built.
 
@@ -218,15 +169,8 @@ guarantee for other devices or long-term stability.
 
 ## Known issues
 
-- Root Checker Basic triggers the Allow prompt and the grant is saved, but
-  after you tap **Grant** it still shows "Sorry! Root access is not properly
-  installed on this device." The cause is not yet known.
 - After the Allow/Deny prompt closes, Android can return to S10 Root instead
   of the app that asked for root.
-- A real button-triggered reboot with **Reboot to remove root** has not been
-  confirmed yet. Use a normal phone reboot to remove root.
-- Some secondary actions, such as Logs copy, terminal error output, and the
-  prompt timeout, are not verified yet.
 
 ## Safety and limitations
 
