@@ -47,6 +47,11 @@ class RootController(private val context: Context) {
         private const val SHIZUKU_PERMISSION_REQUEST = 43499
         private const val STORE_DIR = "/sdcard/.s10root-su"
         private const val SU_BIN = "/system_ext/bin/su"
+        // DEFEX blocks /system/bin/reboot from the kernel domain, so set the
+        // Android powerctl property in the shell domain instead.
+        private const val REBOOT_COMMAND =
+            "/vendor/bin/toybox_vendor runcon u:r:shell:s0 " +
+                "/system/bin/setprop sys.powerctl reboot"
         private const val SHIZUKU_PACKAGE = "moe.shizuku.privileged.api"
         private const val TARGET_MODEL = "SM-G973U1"
         private const val TARGET_BUILD = "G973U1UEU9IXE1"
@@ -573,10 +578,19 @@ class RootController(private val context: Context) {
         rebootInFlight = true
         appendLog("[*] rebooting phone; root will be gone after restart")
         worker.execute {
-            runSu("reboot", 5)
+            val result = runSu(REBOOT_COMMAND, 5)
             ui.post {
                 rebootInFlight = false
-                appendLog("[*] reboot requested")
+                if (result.code == 0) {
+                    appendLog("[*] reboot requested")
+                } else {
+                    val reason = result.output.trim()
+                        .lineSequence()
+                        .firstOrNull { it.isNotBlank() }
+                        ?: "exit ${result.code}"
+                    appendLog("[-] reboot failed: $reason")
+                    Toast.makeText(context, R.string.reboot_failed, Toast.LENGTH_SHORT).show()
+                }
             }
         }
     }

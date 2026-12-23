@@ -61,6 +61,7 @@
     <string name="reboot_title">Reboot phone?</string>
     <string name="reboot_message">Verified device: %1$s\nBuild: %2$s\n\nReboot removes Temp Root and all mounts. Nothing is flashed.\n\nTap Cancel to stay on this screen and keep root.</string>
     <string name="reboot_confirm">Reboot</string>
+    <string name="reboot_failed">Could not reboot the phone. Check Logs.</string>
     <string name="root_confirm_title">Root this phone?</string>
     <string name="root_confirm_message">Verified device: %1$s\nBuild: %2$s\nKernel: %3$s\n\nThis runs the open-source exploit and starts Temp Root. Nothing is flashed. A reboot restores stock.\n\nTap Cancel to stop and change nothing.</string>
     <string name="root_confirm_positive">Root</string>
