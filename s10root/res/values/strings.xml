@@ -1,0 +1,130 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">S10 Root</string>
+    <string name="app_subtitle">Temporary root for Snapdragon Galaxy S10</string>
+    <string name="nav_home">Home</string>
+    <string name="nav_root">Root</string>
+    <string name="nav_logs">Logs</string>
+    <string name="header_shizuku_label">Shizuku</string>
+    <string name="state_label">Root state</string>
+    <string name="section_device">Device</string>
+    <string name="section_shizuku">Shizuku bridge</string>
+    <string name="section_latest_event">Latest event</string>
+    <string name="summary_model_label">Model</string>
+    <string name="summary_android_label">Android</string>
+    <string name="summary_target_label">Target</string>
+
+    <string name="status_ready">Ready</string>
+    <string name="status_running">Running</string>
+    <string name="status_root_active">Root active</string>
+    <string name="status_failed">Failed</string>
+    <string name="status_not_supported">Not supported</string>
+
+    <string name="device_details">Device details</string>
+    <string name="details_show">Show device details</string>
+    <string name="details_hide">Hide device details</string>
+    <string name="details_model_label">Model</string>
+    <string name="details_build_label">Build</string>
+    <string name="details_kernel_label">Kernel</string>
+    <string name="details_target_label">Target check</string>
+    <string name="details_copy">Copy details</string>
+    <string name="details_copied">Device details copied</string>
+    <string name="details_copy_failed">Could not copy details</string>
+
+    <string name="target_supported">Supported</string>
+    <string name="target_unsupported">Not supported</string>
+    <string name="target_unknown">Unknown</string>
+    <string name="copy_failed">Copy failed</string>
+
+    <string name="root_desc_idle">No root session is active. This runs the open-source exploit and the built-in root manager. Root lives in memory only; a reboot restores stock.</string>
+    <string name="root_desc_running">Root is starting. Keep this screen open and do not touch the phone.</string>
+    <string name="root_desc_rooted">Root is active in memory. The built-in root manager is running. Nothing is flashed; a reboot restores stock.</string>
+    <string name="root_desc_not_supported">This app verifies only SM-G973U1 build G973U1UEU9IXE1. It will not run on this phone.</string>
+    <string name="root_desc_failed">The last attempt did not finish. Reboot the phone to recover, then try again. Nothing was flashed.</string>
+    <string name="action_root">Root this phone</string>
+    <string name="action_rooting">Rooting…</string>
+    <string name="action_try_again">Try again</string>
+    <string name="action_unsupported">Device not supported</string>
+    <string name="action_reboot">Reboot to remove root</string>
+    <string name="action_cancel">Cancel</string>
+    <string name="stage_ready">Ready to start</string>
+    <string name="stage_rooted">Built-in root manager running</string>
+    <string name="stage_starting">Starting…</string>
+    <string name="stage_rebooting">Rebooting…</string>
+    <string name="stage_failed_reboot">Reboot to recover, then try again</string>
+    <string name="stage_not_supported">No action for this device</string>
+
+    <string name="latest_event_empty">No events yet.</string>
+    <string name="view_log">View log</string>
+    <string name="log_title">Diagnostic log</string>
+    <string name="logs_subtitle">Full activity for this session.</string>
+    <string name="action_copy">Copy</string>
+    <string name="copied">Log copied</string>
+
+    <string name="reboot_title">Reboot phone?</string>
+    <string name="reboot_message">Verified device: %1$s\nBuild: %2$s\n\nReboot removes root, the root manager, and all mounts. Nothing is flashed.\n\nTap Cancel to stay on this screen and keep root.</string>
+    <string name="reboot_confirm">Reboot</string>
+    <string name="root_confirm_title">Root this phone?</string>
+    <string name="root_confirm_message">Verified device: %1$s\nBuild: %2$s\nKernel: %3$s\n\nThis runs the open-source exploit and starts the built-in root manager. Root lives in memory only. Nothing is flashed. A reboot restores stock.\n\nTap Cancel to stop and change nothing.</string>
+    <string name="root_confirm_positive">Root</string>
+
+    <string name="superuser_request_title">Superuser request</string>
+    <string name="superuser_request_message">This app asks for root access through the built-in root manager. Access lives in memory only and ends when the phone reboots.</string>
+    <string name="superuser_duration_label">Allow for</string>
+    <string name="superuser_deny">Deny</string>
+    <string name="superuser_grant">Grant</string>
+    <string name="superuser_request_failed">Could not record the Superuser decision</string>
+
+    <string name="shizuku_open">Open</string>
+    <string name="shizuku_status_checking">Checking…</string>
+    <string name="shizuku_status_running">Connected</string>
+    <string name="shizuku_status_missing">Not running</string>
+    <string name="shizuku_missing">Shizuku is not running. Start it from Wireless debugging first.</string>
+    <string name="shizuku_info_missing">Shizuku is a separate bridge that runs the open-source exploit. It is not the root manager. Start Shizuku from Wireless debugging, then open this app again.</string>
+    <string name="shizuku_info_connected">Shizuku is a separate bridge. It runs the open-source exploit as the shell user (uid %1$d). It does not give root to apps. The built-in root manager does that.</string>
+
+    <string name="manager_title">Root manager</string>
+    <string name="manager_refresh">Refresh</string>
+    <string name="manager_root_active">Root active</string>
+    <string name="manager_root_inactive">Not active</string>
+    <string name="manager_explain">The built-in root manager runs root commands and asks you to allow or deny apps. It is not Shizuku.</string>
+    <string name="manager_detail_active">The root manager is running. This is a memory-only session.</string>
+    <string name="manager_detail_active_pid">Running as daemon pid %1$s. This is a memory-only session.</string>
+    <string name="manager_detail_inactive">The root manager is not running. Go to Home and tap Root this phone.</string>
+    <string name="section_root_shell">Root shell</string>
+    <string name="section_grants">Superuser access</string>
+
+    <string name="terminal_hint_help">Runs commands through the built-in root manager.</string>
+    <string name="terminal_hint">Enter a command, for example: id</string>
+    <string name="terminal_run">Run command</string>
+    <string name="terminal_empty">Output will appear here.</string>
+    <string name="terminal_not_rooted">Root is not active. Start it from the Home screen first.</string>
+
+    <string name="grants_hint">Apps that ask for root appear here. Revoke removes the grant; the next request asks again.</string>
+    <string name="grants_empty">No app has asked for root yet. Allowed apps will appear here.</string>
+    <string name="grant_allow">Allowed</string>
+    <string name="grant_deny">Denied</string>
+    <string name="grant_forever">forever</string>
+    <string name="grant_until">until %1$s</string>
+    <string name="grant_revoke">Revoke</string>
+    <string name="grant_revoke_confirm">Remove</string>
+    <string name="grant_revoked">Grant removed</string>
+    <string name="grant_revoke_failed">Could not update grants</string>
+    <string name="revoke_confirm_title">Remove root grant?</string>
+    <string name="revoke_confirm_message">Remove root access for %1$s (UID %2$d)?\n\nThe app must ask again the next time it requests root.\n\nTap Cancel to keep this grant.</string>
+    <string name="footer_note">Memory-only session. Reboot drops root, the daemon, and all mounts. Nothing is flashed.</string>
+    <string name="shizuku_open_failed">Could not open Shizuku</string>
+
+    <string-array name="superuser_duration_options">
+        <item>Forever</item>
+        <item>10 minutes</item>
+        <item>20 minutes</item>
+        <item>30 minutes</item>
+        <item>1 hour</item>
+        <item>2 hours</item>
+        <item>4 hours</item>
+        <item>8 hours</item>
+        <item>12 hours</item>
+        <item>24 hours</item>
+    </string-array>
+</resources>

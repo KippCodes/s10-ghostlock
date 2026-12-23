@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="bg">#FF0D0F12</color>
+    <color name="surface">#FF14171C</color>
+    <color name="surface_alt">#FF1B1F26</color>
+    <color name="text_primary">#FFF1F3F5</color>
+    <color name="text_secondary">#FFA2AAB5</color>
+    <color name="text_muted">#FF858E9C</color>
+    <color name="accent">#FFE3A84B</color>
+    <color name="accent_pressed">#FFCF9236</color>
+    <color name="accent_disabled">#FF3A3225</color>
+    <color name="accent_soft">#FF2A2114</color>
+    <color name="on_accent">#FF1A1305</color>
+    <color name="border">#FF262B34</color>
+    <color name="border_strong">#FF333A45</color>
+    <color name="control_border">#FF657080</color>
+    <color name="divider">#FF1E232B</color>
+    <color name="status_idle">#FF8E97A3</color>
+    <color name="status_idle_bg">#FF1A1E25</color>
+    <color name="status_running">#FFE3A84B</color>
+    <color name="status_running_bg">#FF2A2114</color>
+    <color name="status_success">#FF5BD69B</color>
+    <color name="status_success_bg">#FF122B22</color>
+    <color name="status_error">#FFF07171</color>
+    <color name="status_error_bg">#FF2E171A</color>
+    <color name="status_info">#FFE3A84B</color>
+    <color name="status_info_bg">#FF2A2114</color>
+    <color name="log_bg">#FF080A0D</color>
+    <color name="log_border">#FF1E232B</color>
+    <color name="log_divider">#26FFFFFF</color>
+    <color name="log_text">#FFCBD3DC</color>
+    <color name="log_title">#FFA2AAB5</color>
+    <color name="status_bar">#FF0D0F12</color>
+    <color name="nav_bar">#FF0D0F12</color>
+    <color name="input_bg">#FF10141A</color>
+</resources>

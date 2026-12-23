@@ -1,0 +1,582 @@
+// s10su — tiny memory-only root manager for S10 Root.
+// One binary: "--daemon" listens on an abstract unix socket; "--su" is the
+// client placed at /system_ext/bin/su. No Magisk, no KernelSU.
+#define _GNU_SOURCE
+#include <errno.h>
+#include <fcntl.h>
+#include <poll.h>
+#include <signal.h>
+#include <stdint.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <sys/socket.h>
+#include <sys/stat.h>
+#include <sys/types.h>
+#include <sys/un.h>
+#include <sys/wait.h>
+#include <time.h>
+#include <unistd.h>
+
+#define SOCK_NAME "s10su"
+#define STORE_DIR "/sdcard/.s10root-su"
+#define GRANTS_FILE STORE_DIR "/grants.db"
+#define REQ_DIR STORE_DIR "/req"
+#define RESP_DIR STORE_DIR "/resp"
+#define PKGLIST "/data/system/packages.list"
+#define SELF_PKG "com.beyond1q.s10root"
+#define SHIZUKU_PKG "moe.shizuku.privileged.api"
+#define REQ_MAGIC 0x53313053U
+#define MAX_ARGS 128
+#define MAX_STR 8192
+#define PASS_FDS 4
+
+static int write_full(int fd, const void *buf, size_t len) {
+    const char *p = buf;
+    while (len > 0) {
+        ssize_t n = write(fd, p, len);
+        if (n < 0 && errno == EINTR) continue;
+        if (n <= 0) return 0;
+        p += n;
+        len -= (size_t)n;
+    }
+    return 1;
+}
+
+static int read_full(int fd, void *buf, size_t len) {
+    char *p = buf;
+    while (len > 0) {
+        ssize_t n = read(fd, p, len);
+        if (n < 0 && errno == EINTR) continue;
+        if (n <= 0) return 0;
+        p += n;
+        len -= (size_t)n;
+    }
+    return 1;
+}
+
+static void put_u32(unsigned char *p, uint32_t v) {
+    p[0] = (unsigned char)(v & 0xff);
+    p[1] = (unsigned char)((v >> 8) & 0xff);
+    p[2] = (unsigned char)((v >> 16) & 0xff);
+    p[3] = (unsigned char)((v >> 24) & 0xff);
+}
+
+static uint32_t get_u32(const unsigned char *p) {
+    return (uint32_t)p[0] | ((uint32_t)p[1] << 8) |
+           ((uint32_t)p[2] << 16) | ((uint32_t)p[3] << 24);
+}
+
+static long long now_epoch(void) {
+    return (long long)time(NULL);
+}
+
+static int pkg_uid(const char *name, uid_t *out) {
+    FILE *f = fopen(PKGLIST, "r");
+    if (!f) return 0;
+    char line[1024];
+    int found = 0;
+    size_t nlen = strlen(name);
+    while (fgets(line, sizeof(line), f)) {
+        if (strncmp(line, name, nlen) == 0 && line[nlen] == ' ') {
+            char *p = line + nlen + 1;
+            while (*p == ' ') p++;
+            char *end = NULL;
+            unsigned long v = strtoul(p, &end, 10);
+            if (end != p) {
+                *out = (uid_t)v;
+                found = 1;
+            }
+            break;
+        }
+    }
+    fclose(f);
+    return found;
+}
+
+static void pkg_name(uid_t uid, char *out, size_t outsz) {
+    FILE *f = fopen(PKGLIST, "r");
+    if (!f) {
+        snprintf(out, outsz, "uid:%u", (unsigned)uid);
+        return;
+    }
+    char line[1024];
+    while (fgets(line, sizeof(line), f)) {
+        char pkg[256];
+        unsigned long v = 0;
+        if (sscanf(line, "%255s %lu", pkg, &v) == 2 && (uid_t)v == uid) {
+            snprintf(out, outsz, "%s", pkg);
+            fclose(f);
+            return;
+        }
+    }
+    fclose(f);
+    snprintf(out, outsz, "uid:%u", (unsigned)uid);
+}
+
+static void ensure_store(void) {
+    mkdir(STORE_DIR, 0777);
+    chmod(STORE_DIR, 0777);
+    mkdir(REQ_DIR, 0777);
+    chmod(REQ_DIR, 0777);
+    mkdir(RESP_DIR, 0777);
+    chmod(RESP_DIR, 0777);
+    int fd = open(GRANTS_FILE, O_WRONLY | O_CREAT | O_APPEND, 0666);
+    if (fd >= 0) {
+        close(fd);
+        chmod(GRANTS_FILE, 0666);
+    }
+}
+
+// Returns 1 allow, 0 deny, -1 no rule / expired.
+static int check_grants(uid_t uid) {
+    FILE *f = fopen(GRANTS_FILE, "r");
+    if (!f) return -1;
+    char line[512];
+    int result = -1;
+    long long now = now_epoch();
+    while (fgets(line, sizeof(line), f)) {
+        if (line[0] == '#' || line[0] == '\n') continue;
+        unsigned long u = 0, pol = 0;
+        long long until = 0;
+        if (sscanf(line, "%lu|%lu|%lld", &u, &pol, &until) < 2) continue;
+        if ((uid_t)u != uid) continue;
+        if (until > 0 && until <= now) {
+            result = -1;
+        } else if (pol == 2 || pol == 3) {
+            result = 1;
+        } else if (pol == 1) {
+            result = 0;
+        } else {
+            result = -1;
+        }
+        break;
+    }
+    fclose(f);
+    return result;
+}
+
+static int update_grant(uid_t uid, int policy, long long until) {
+    ensure_store();
+    FILE *f = fopen(GRANTS_FILE, "r");
+    char *buf = NULL;
+    size_t len = 0, cap = 1 << 16;
+    buf = malloc(cap);
+    if (!buf) return 0;
+    buf[0] = '\0';
+    if (f) {
+        char line[512];
+        while (fgets(line, sizeof(line), f)) {
+            unsigned long u = 0;
+            if (sscanf(line, "%lu|", &u) == 1 && (uid_t)u == uid) continue;
+            size_t ll = strlen(line);
+            if (len + ll + 1 >= cap) break;
+            memcpy(buf + len, line, ll);
+            len += ll;
+            buf[len] = '\0';
+        }
+        fclose(f);
+    }
+    if (len > cap - 128) {
+        free(buf);
+        return 0;
+    }
+    len += (size_t)snprintf(buf + len, cap - len, "%u|%d|%lld|1|1\n",
+                            (unsigned)uid, policy, until);
+    const char *tmp = STORE_DIR "/grants.tmp";
+    FILE *out = fopen(tmp, "w");
+    if (!out) {
+        free(buf);
+        return 0;
+    }
+    fwrite(buf, 1, len, out);
+    fflush(out);
+    fsync(fileno(out));
+    fclose(out);
+    free(buf);
+    chmod(tmp, 0666);
+    if (rename(tmp, GRANTS_FILE) != 0) {
+        unlink(tmp);
+        return 0;
+    }
+    chmod(GRANTS_FILE, 0666);
+    return 1;
+}
+
+static void make_nonce(char out[17]) {
+    unsigned char b[8];
+    int fd = open("/dev/urandom", O_RDONLY | O_CLOEXEC);
+    ssize_t n = fd >= 0 ? read(fd, b, sizeof(b)) : -1;
+    if (fd >= 0) close(fd);
+    if (n != (ssize_t)sizeof(b)) {
+        unsigned long long x = (unsigned long long)now_epoch() ^ ((unsigned long long)getpid() << 17);
+        for (int i = 0; i < 8; i++) b[i] = (unsigned char)(x >> (i * 8));
+    }
+    static const char hex[] = "0123456789abcdef";
+    for (int i = 0; i < 8; i++) {
+        out[i * 2] = hex[b[i] >> 4];
+        out[i * 2 + 1] = hex[b[i] & 0xf];
+    }
+    out[16] = '\0';
+}
+
+static void launch_prompt(const char *nonce, uid_t uid, const char *pkg) {
+    char uids[32];
+    snprintf(uids, sizeof(uids), "%u", (unsigned)uid);
+    pid_t pid = fork();
+    if (pid < 0) return;
+    if (pid == 0) {
+        int devnull = open("/dev/null", O_RDWR);
+        if (devnull >= 0) {
+            dup2(devnull, STDIN_FILENO);
+            dup2(devnull, STDOUT_FILENO);
+            dup2(devnull, STDERR_FILENO);
+            if (devnull > STDERR_FILENO) close(devnull);
+        }
+        /* The daemon runs in the kernel SELinux domain, where binder calls
+         * fail ("Can't find service: activity"). Run cmd in the shell
+         * domain instead; SELinux is permissive so runcon is allowed. */
+        execl("/vendor/bin/toybox_vendor", "toybox_vendor", "runcon",
+              "u:r:shell:s0",
+              "/system/bin/cmd", "activity", "start-activity",
+              "-f", "268435456",
+              "-n", SELF_PKG "/.SuperuserRequestActivity",
+              "--es", "nonce", nonce,
+              "--ei", "uid", uids,
+              "--es", "pkg", pkg,
+              (char *)NULL);
+        _exit(127);
+    }
+    int status;
+    waitpid(pid, &status, 0);
+}
+
+static int prompt_user(uid_t uid) {
+    ensure_store();
+    char nonce[17];
+    make_nonce(nonce);
+    char pkg[256];
+    pkg_name(uid, pkg, sizeof(pkg));
+    char reqpath[512], resppath[512];
+    snprintf(reqpath, sizeof(reqpath), "%s/%s", REQ_DIR, nonce);
+    snprintf(resppath, sizeof(resppath), "%s/%s", RESP_DIR, nonce);
+    FILE *f = fopen(reqpath, "w");
+    if (!f) return 0;
+    fprintf(f, "uid=%u\npkg=%s\ncreated=%lld\n", (unsigned)uid, pkg, now_epoch());
+    fflush(f);
+    fclose(f);
+    chmod(reqpath, 0666);
+    launch_prompt(nonce, uid, pkg);
+
+    long long deadline = now_epoch() + 90;
+    int allowed = 0;
+    long long duration = 0;
+    while (now_epoch() < deadline) {
+        FILE *rf = fopen(resppath, "r");
+        if (rf) {
+            char line[128] = {0};
+            if (fgets(line, sizeof(line), rf)) {
+                if (strncmp(line, "ALLOW", 5) == 0) {
+                    allowed = 1;
+                    char *p = line + 5;
+                    while (*p == ' ') p++;
+                    duration = strtoll(p, NULL, 10);
+                } else if (strncmp(line, "DENY", 4) == 0) {
+                    allowed = 0;
+                }
+            }
+            fclose(rf);
+            break;
+        }
+        usleep(200000);
+    }
+    unlink(reqpath);
+    unlink(resppath);
+    if (allowed) {
+        long long until = duration > 0 ? now_epoch() + duration : 0;
+        update_grant(uid, 2, until);
+        return 1;
+    }
+    update_grant(uid, 1, 0);
+    return 0;
+}
+
+static int authorize(uid_t uid, uid_t own_uid, uid_t shizuku_uid) {
+    if (uid == 0 || uid == 2000) return 1;
+    if (own_uid != (uid_t)-1 && uid == own_uid) return 1;
+    if (shizuku_uid != (uid_t)-1 && uid == shizuku_uid) return 1;
+    int r = check_grants(uid);
+    if (r == 1) return 1;
+    if (r == 0) return 0;
+    return prompt_user(uid);
+}
+
+static int send_fds(int sock, int fds[PASS_FDS]) {
+    char marker = 'F';
+    struct iovec iov = { .iov_base = &marker, .iov_len = 1 };
+    char control[CMSG_SPACE(sizeof(int) * PASS_FDS)];
+    memset(control, 0, sizeof(control));
+    struct msghdr msg;
+    memset(&msg, 0, sizeof(msg));
+    msg.msg_iov = &iov;
+    msg.msg_iovlen = 1;
+    msg.msg_control = control;
+    msg.msg_controllen = sizeof(control);
+    struct cmsghdr *cmsg = CMSG_FIRSTHDR(&msg);
+    cmsg->cmsg_level = SOL_SOCKET;
+    cmsg->cmsg_type = SCM_RIGHTS;
+    cmsg->cmsg_len = CMSG_LEN(sizeof(int) * PASS_FDS);
+    memcpy(CMSG_DATA(cmsg), fds, sizeof(int) * PASS_FDS);
+    return sendmsg(sock, &msg, 0) == 1;
+}
+
+static int recv_fds(int sock, int fds[PASS_FDS]) {
+    char marker = 0;
+    struct iovec iov = { .iov_base = &marker, .iov_len = 1 };
+    char control[CMSG_SPACE(sizeof(int) * PASS_FDS)];
+    memset(control, 0, sizeof(control));
+    struct msghdr msg;
+    memset(&msg, 0, sizeof(msg));
+    msg.msg_iov = &iov;
+    msg.msg_iovlen = 1;
+    msg.msg_control = control;
+    msg.msg_controllen = sizeof(control);
+    if (recvmsg(sock, &msg, MSG_CMSG_CLOEXEC) != 1 || marker != 'F') return 0;
+    struct cmsghdr *cmsg = CMSG_FIRSTHDR(&msg);
+    if (!cmsg || cmsg->cmsg_level != SOL_SOCKET || cmsg->cmsg_type != SCM_RIGHTS ||
+        cmsg->cmsg_len != CMSG_LEN(sizeof(int) * PASS_FDS)) return 0;
+    memcpy(fds, CMSG_DATA(cmsg), sizeof(int) * PASS_FDS);
+    return 1;
+}
+
+static int connect_daemon(void) {
+    int fd = socket(AF_UNIX, SOCK_STREAM | SOCK_CLOEXEC, 0);
+    if (fd < 0) return -1;
+    struct sockaddr_un sun;
+    memset(&sun, 0, sizeof(sun));
+    sun.sun_family = AF_UNIX;
+    sun.sun_path[0] = '\0';
+    memcpy(sun.sun_path + 1, SOCK_NAME, strlen(SOCK_NAME));
+    socklen_t len = (socklen_t)(offsetof(struct sockaddr_un, sun_path) + 1 + strlen(SOCK_NAME));
+    if (connect(fd, (struct sockaddr *)&sun, len) != 0) {
+        close(fd);
+        return -1;
+    }
+    return fd;
+}
+
+static int run_command(int conn, int fds[PASS_FDS], char **argv, int argc) {
+    pid_t pid = fork();
+    if (pid < 0) return 1;
+    if (pid == 0) {
+        close(conn);
+        dup2(fds[0], STDIN_FILENO);
+        dup2(fds[1], STDOUT_FILENO);
+        dup2(fds[2], STDERR_FILENO);
+        if (fchdir(fds[3]) != 0) _exit(126);
+        for (int i = 0; i < PASS_FDS; i++) {
+            if (fds[i] > STDERR_FILENO) close(fds[i]);
+        }
+        setenv("PATH",
+               "/product/bin:/apex/com.android.runtime/bin:/apex/com.android.art/bin:"
+               "/system_ext/bin:/system/bin:/system/xbin:/vendor/bin", 1);
+        setenv("HOME", "/sdcard", 1);
+        setenv("USER", "root", 1);
+        setenv("LOGNAME", "root", 1);
+        execv("/system/bin/sh", argv);
+        _exit(127);
+    }
+    for (int i = 0; i < PASS_FDS; i++) {
+        if (fds[i] >= 0) close(fds[i]);
+    }
+    int status = 0;
+    while (waitpid(pid, &status, 0) < 0) {
+        if (errno != EINTR) return 1;
+    }
+    if (WIFEXITED(status)) return WEXITSTATUS(status);
+    if (WIFSIGNALED(status)) return 128 + WTERMSIG(status);
+    return 1;
+}
+
+static void handle_client(int conn, uid_t peer_uid, uid_t own_uid, uid_t shizuku_uid) {
+    if (!authorize(peer_uid, own_uid, shizuku_uid)) {
+        char d = 'D';
+        write_full(conn, &d, 1);
+        close(conn);
+        return;
+    }
+    char a = 'A';
+    if (!write_full(conn, &a, 1)) {
+        close(conn);
+        return;
+    }
+    int fds[PASS_FDS] = {-1, -1, -1, -1};
+    if (!recv_fds(conn, fds)) {
+        close(conn);
+        return;
+    }
+    unsigned char hdr[8];
+    if (!read_full(conn, hdr, sizeof(hdr))) goto out;
+    if (get_u32(hdr) != REQ_MAGIC) goto out;
+    uint32_t argc = get_u32(hdr + 4);
+    if (argc == 0 || argc > MAX_ARGS) goto out;
+    char *argv[MAX_ARGS + 1];
+    memset(argv, 0, sizeof(argv));
+    int ok = 1;
+    for (uint32_t i = 0; i < argc; i++) {
+        unsigned char lb[4];
+        if (!read_full(conn, lb, 4)) { ok = 0; break; }
+        uint32_t len = get_u32(lb);
+        if (len > MAX_STR) { ok = 0; break; }
+        argv[i] = calloc(1, (size_t)len + 1);
+        if (!argv[i] || !read_full(conn, argv[i], len)) { ok = 0; break; }
+    }
+    int status = 1;
+    if (ok) status = run_command(conn, fds, argv, (int)argc);
+    else {
+        for (int i = 0; i < PASS_FDS; i++) if (fds[i] >= 0) close(fds[i]);
+    }
+    for (int i = 0; i < MAX_ARGS && argv[i]; i++) free(argv[i]);
+    unsigned char sb[4];
+    put_u32(sb, (uint32_t)status);
+    write_full(conn, sb, 4);
+out:
+    for (int i = 0; i < PASS_FDS; i++) if (fds[i] >= 0) close(fds[i]);
+    close(conn);
+}
+
+static void daemon_main(void) {
+    signal(SIGPIPE, SIG_IGN);
+    umask(0);
+    ensure_store();
+    uid_t own = (uid_t)-1, shizuku = (uid_t)-1;
+    pkg_uid(SELF_PKG, &own);
+    pkg_uid(SHIZUKU_PKG, &shizuku);
+
+    int srv = socket(AF_UNIX, SOCK_STREAM | SOCK_CLOEXEC, 0);
+    if (srv < 0) _exit(1);
+    struct sockaddr_un sun;
+    memset(&sun, 0, sizeof(sun));
+    sun.sun_family = AF_UNIX;
+    sun.sun_path[0] = '\0';
+    memcpy(sun.sun_path + 1, SOCK_NAME, strlen(SOCK_NAME));
+    socklen_t len = (socklen_t)(offsetof(struct sockaddr_un, sun_path) + 1 + strlen(SOCK_NAME));
+    if (bind(srv, (struct sockaddr *)&sun, len) != 0) _exit(1);
+    if (listen(srv, 16) != 0) _exit(1);
+
+    int pfd = open("/dev/.s10root/su.pid", O_WRONLY | O_CREAT | O_TRUNC, 0644);
+    if (pfd >= 0) {
+        dprintf(pfd, "%d\n", (int)getpid());
+        close(pfd);
+    }
+
+    for (;;) {
+        int conn = accept4(srv, NULL, NULL, SOCK_CLOEXEC);
+        while (waitpid(-1, NULL, WNOHANG) > 0) {}
+        if (conn < 0) {
+            if (errno == EINTR) continue;
+            usleep(50000);
+            continue;
+        }
+        struct ucred cred;
+        socklen_t clen = sizeof(cred);
+        if (getsockopt(conn, SOL_SOCKET, SO_PEERCRED, &cred, &clen) != 0) {
+            close(conn);
+            continue;
+        }
+        pid_t pid = fork();
+        if (pid == 0) {
+            close(srv);
+            handle_client(conn, cred.uid, own, shizuku);
+            _exit(0);
+        }
+        close(conn);
+    }
+}
+
+static int client_main(int argc, char **argv) {
+    int start = 2; // argv[0] = binary, argv[1] = --su
+    char cmdbuf[MAX_STR * 2];
+    char *shargv[MAX_ARGS + 1];
+    int n = 0;
+    shargv[n++] = "sh";
+    if (start < argc && strcmp(argv[start], "-c") == 0 && start + 1 < argc) {
+        shargv[n++] = "-c";
+        shargv[n++] = argv[start + 1];
+        for (int i = start + 2; i < argc && n < MAX_ARGS; i++) shargv[n++] = argv[i];
+    } else if (start < argc) {
+        cmdbuf[0] = '\0';
+        size_t used = 0;
+        for (int i = start; i < argc; i++) {
+            size_t ll = strlen(argv[i]);
+            if (used + ll + 2 >= sizeof(cmdbuf)) break;
+            if (i > start) cmdbuf[used++] = ' ';
+            memcpy(cmdbuf + used, argv[i], ll);
+            used += ll;
+            cmdbuf[used] = '\0';
+        }
+        shargv[n++] = "-c";
+        shargv[n++] = cmdbuf;
+    } else {
+        // no args: interactive-ish shell
+    }
+    shargv[n] = NULL;
+
+    int conn = connect_daemon();
+    if (conn < 0) {
+        dprintf(STDERR_FILENO, "su: root manager is not running\n");
+        return 127;
+    }
+    char auth = 0;
+    if (!read_full(conn, &auth, 1)) {
+        close(conn);
+        return 1;
+    }
+    if (auth != 'A') {
+        dprintf(STDERR_FILENO, "su: permission denied\n");
+        close(conn);
+        return 13;
+    }
+    int cwdfd = open(".", O_RDONLY | O_DIRECTORY | O_CLOEXEC);
+    if (cwdfd < 0) {
+        close(conn);
+        return 1;
+    }
+    int fds[PASS_FDS] = {STDIN_FILENO, STDOUT_FILENO, STDERR_FILENO, cwdfd};
+    if (!send_fds(conn, fds)) {
+        close(cwdfd);
+        close(conn);
+        return 1;
+    }
+    close(cwdfd);
+    unsigned char hdr[8];
+    put_u32(hdr, REQ_MAGIC);
+    put_u32(hdr + 4, (uint32_t)n);
+    int ok = write_full(conn, hdr, sizeof(hdr));
+    for (int i = 0; i < n && ok; i++) {
+        size_t ll = strlen(shargv[i]);
+        if (ll > MAX_STR) ll = MAX_STR;
+        unsigned char lb[4];
+        put_u32(lb, (uint32_t)ll);
+        ok = write_full(conn, lb, 4) && write_full(conn, shargv[i], ll);
+    }
+    unsigned char sb[4];
+    if (!ok || !read_full(conn, sb, sizeof(sb))) {
+        close(conn);
+        return 1;
+    }
+    close(conn);
+    return (int)get_u32(sb);
+}
+
+int main(int argc, char **argv) {
+    if (argc >= 2 && strcmp(argv[1], "--daemon") == 0) {
+        daemon_main();
+        return 0;
+    }
+    if (argc >= 2 && strcmp(argv[1], "--su") == 0) {
+        return client_main(argc, argv);
+    }
+    dprintf(STDERR_FILENO, "usage: s10su --daemon | --su [-c command]\n");
+    return 2;
+}

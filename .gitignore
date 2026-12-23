@@ -1,0 +1,18 @@
+# Build outputs
+/s10root/build/
+/s10root/s10root.apk
+/s10root/s10root.apk.idsig
+/s10root/native/s10su
+/s10root/native/s10binmgr
+/s10ghostlock-port/out/
+
+# Local signing keys and Android tooling
+*.keystore
+local.properties
+.gradle/
+.idea/
+*.iml
+
+# Editor and OS files
+.DS_Store
+*~

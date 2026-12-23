@@ -1,0 +1,90 @@
+/*
+ * offsets_s10_g973u1ueu9ixe1.h
+ *
+ * Samsung Galaxy S10 SM-G973U1 (beyond1qlteue), build G973U1UEU9IXE1
+ * Kernel: Linux 4.14.190-25741239-abG973U1UEU9IXE1 #2 SMP PREEMPT Thu May 9 18:49:32 KST 2024
+ * Toolchain: Android (6443078 based on r383902) clang version 11.0.1
+ *
+ * Symbols below were extracted from the matching vmlinux ELF for build
+ * G973U1UEU9IXE1. They are recorded here so the port can be rebuilt and
+ * audited without external binaries. Values are build-specific.
+ */
+#ifndef OFFSETS_S10_G973U1UEU9IXE1_H
+#define OFFSETS_S10_G973U1UEU9IXE1_H
+
+#define S10_MODEL "SM-G973U1"
+#define S10_BUILD "G973U1UEU9IXE1"
+#define S10_KERNEL_RELEASE "4.14.190-25741239-abG973U1UEU9IXE1"
+
+/* link-time kernel VA base */
+#define LINK_STEXT              UINT64_C(0xffffff8008080000)
+#define LINK_TEXT               UINT64_C(0xffffff8008080000)
+
+/* core symbols (nm/readelf -Ws vmlinux.elf) */
+#define LINK_INIT_TASK          UINT64_C(0xffffff800aa29780)
+#define LINK_INIT_CRED          UINT64_C(0xffffff800a2950d0)
+#define LINK_INIT_MM            UINT64_C(0xffffff800aa5be00)
+#define LINK_INIT_NSPROXY       UINT64_C(0xffffff800aa38cf8)
+#define LINK_SWAPPER_PGD        UINT64_C(0xffffff800a29a000)
+#define LINK_EMPTY_ZERO_PAGE    UINT64_C(0xffffff800a292000)
+#define LINK_MEMSTART_ADDR      UINT64_C(0xffffff800a27e218)
+#define LINK_KIMAGE_VOFFSET     UINT64_C(0xffffff800a27e228)
+#define LINK_TASKLIST_LOCK      UINT64_C(0xffffff800aa05080)
+#define LINK_SELINUX_ENFORCING  UINT64_C(0xffffff800ae53ce8)
+#define LINK_SELINUX_STATE      UINT64_C(0xffffff800ae53cc8)
+#define LINK_SECURITY_HOOK_HEADS UINT64_C(0xffffff800a27e850)
+
+/* syscall/cred helpers */
+#define LINK_COMMIT_CREDS       UINT64_C(0xffffff80080de6d4)
+#define LINK_PREPARE_KERNEL_CRED UINT64_C(0xffffff80080dee5c)
+
+/* fops/ashmem (used by closed s10phys chain; also useful for verification) */
+#define LINK_CONFIGFS_WRITE_BIN_FILE UINT64_C(0xffffff800833ecc4)
+#define LINK_ASHMEM_IOCTL       UINT64_C(0xffffff80090c6684)
+#define LINK_COMPAT_ASHMEM_IOCTL UINT64_C(0xffffff80090c6edc)
+#define LINK_ASHMEM_MMAP        UINT64_C(0xffffff80090c6f34)
+#define LINK_ASHMEM_OPEN        UINT64_C(0xffffff80090c70a4)
+#define LINK_ASHMEM_FOPS        UINT64_C(0xffffff8009a4cb78)
+#define LINK_ASHMEM_MISC        UINT64_C(0xffffff800ac3b038)
+#define LINK_ANON_PIPE_BUF_OPS  UINT64_C(0xffffff8009821680)
+
+/* task_struct offsets derived from vmlinux disassembly (4.14.190 S10) */
+#define TASK_STACK_OFF          UINT64_C(0x8)      /* sp_el0 current points here-ish; verify */
+#define TASK_PID_OFF_S10        UINT64_C(0x748)    /* FILL: verify on-device before write use */
+#define TASK_TGID_OFF_S10       UINT64_C(0x74c)    /* FILL: verify on-device before write use */
+#define TASK_REAL_CRED_OFF_S10  UINT64_C(0x850)    /* commit_creds reads [current+0x850] as old real_cred */
+#define TASK_CRED_OFF_S10       UINT64_C(0x858)    /* commit_creds compares [current+0x858] to real_cred */
+#define TASK_COMM_OFF_S10       UINT64_C(0x920)    /* __set_task_comm uses task+0x920 */
+#define TASK_MM_OFF_S10         UINT64_C(0x5f8)    /* get_task_mm reads [task+0x5f8] */
+#define TASK_TASKS_OFF_S10      UINT64_C(0x6a0)    /* FILL: confirm (4.14 Samsung may differ from MRX 0x720) */
+#define TASK_GROUP_LEADER_OFF_S10 UINT64_C(0x6e8)  /* __task_pid_nr_ns reads [task+0x6e8] as group leader */
+#define TASK_PID_LINKS_OFF_S10  UINT64_C(0x720)    /* __task_pid_nr_ns / find_task_by_vpid use +0x720 */
+
+/* cred layout */
+#define CRED_UID_OFF_S10        UINT64_C(0x4)
+#define CRED_GID_OFF_S10        UINT64_C(0x8)
+#define CRED_SUID_OFF_S10       UINT64_C(0xc)
+#define CRED_SGID_OFF_S10       UINT64_C(0x10)
+#define CRED_EUID_OFF_S10       UINT64_C(0x14)
+#define CRED_EGID_OFF_S10       UINT64_C(0x18)
+#define CRED_FSUID_OFF_S10      UINT64_C(0x1c)
+#define CRED_FSGID_OFF_S10      UINT64_C(0x20)
+#define CRED_SECUREBITS_OFF_S10 UINT64_C(0x24)
+#define CRED_CAP_INHERITABLE_OFF_S10 UINT64_C(0x28)
+#define CRED_CAP_PERMITTED_OFF_S10   UINT64_C(0x30)
+#define CRED_CAP_EFFECTIVE_OFF_S10   UINT64_C(0x38)
+#define CRED_CAP_BSET_OFF_S10        UINT64_C(0x40)
+#define CRED_CAP_AMBIENT_OFF_S10     UINT64_C(0x48)
+
+/* futex constants (4.14) */
+#define FUTEX_WAIT              0
+#define FUTEX_WAKE              1
+#define FUTEX_REQUEUE           3
+#define FUTEX_CMP_REQUEUE       4
+#define FUTEX_LOCK_PI           6
+#define FUTEX_UNLOCK_PI         7
+#define FUTEX_WAIT_REQUEUE_PI   11
+#define FUTEX_CMP_REQUEUE_PI    12
+#define FUTEX_PRIVATE_FLAG      128
+
+#endif /* OFFSETS_S10_G973U1UEU9IXE1_H */
