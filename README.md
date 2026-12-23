@@ -169,7 +169,10 @@ Apps that were already running before root may need a restart to see `su`.
 On the target `SM-G973U1`:
 
 - One-tap root from a clean boot completes and starts the built-in daemon.
-- Root shell commands run as `uid=0(root)`.
+- Root shell commands run as `uid=0(root)` in the shell SELinux domain, so
+  Binder-backed commands (`pm`, `am`, `settings`, and similar) work.
+- `adb shell` then `su` gives an interactive root shell with a controlling
+  TTY, job control, and working Ctrl-C. Exit codes pass back to the shell.
 - Root Checker triggers the Allow prompt and passes its root check after you
   tap **Grant**.
 - Concurrent `su` calls from one app share one prompt and one decision.
@@ -185,6 +188,11 @@ guarantee for other devices or long-term stability.
 
 - After the Allow/Deny prompt closes, Android can return to S10 Root instead
   of the app that asked for root.
+- Samsung DEFEX SafePlace still kills a uid-0 process that directly executes
+  a binary or script outside its path allowlist, such as
+  `/data/local/tmp/script.sh`. Run scripts with `sh <script>`. The root shell
+  prelude defines functions for DEFEX-protected wrapper commands such as
+  `pm`, `am`, and `settings`, so call them by plain name, not absolute path.
 
 ## Safety and limitations
 

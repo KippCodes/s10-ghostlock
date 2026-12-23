@@ -61,7 +61,14 @@ exploit: SELinux blocks `/dev/ashmem`, `perf_event_open`, and tracefs there.
   builds the same mirror (tmpfs, binds, `su` wrapper, client) there. Apps that
   were already running before root must be restarted to get the new namespace.
 - The daemon listens on abstract socket `@s10su`, uses `SO_PEERCRED`, and
-  forks `/system/bin/sh` as uid 0 with passed stdin/stdout/stderr/cwd fds.
+  forks `/system/bin/sh` as uid 0 in the shell SELinux domain
+  (`toybox_vendor runcon u:r:shell:s0`), so Binder-backed commands work. On
+  start it writes `/dev/.s10root/su.env`, a prelude of functions for
+  DEFEX-protected `/system/bin` script wrappers (`pm`, `am`, `settings`, ...).
+  Interactive shells load it through `ENV`; command (`-c`) shells source it
+  first. When stdin, stdout, and stderr are TTYs, the client relays a private
+  PTY and the daemon gives the shell a controlling TTY, so job control,
+  `/dev/tty`, window size, and Ctrl-C work.
 - Auto-allowed: root, shell (2000), the S10 Root app UID, and the Shizuku app
   UID. Other UIDs are checked against `/sdcard/.s10root-su/grants.db`; unknown
   apps open `SuperuserRequestActivity` for Allow/Deny, and the decision is
@@ -72,7 +79,7 @@ exploit: SELinux blocks `/dev/ashmem`, `perf_event_open`, and tracefs there.
   `toybox_vendor runcon u:r:shell:s0 cmd activity start-activity`, because it
   runs in the kernel SELinux domain, where `cmd activity` is not reachable
   directly.
-- `ShellUserService` verifies `/system_ext/bin/su -c id` (uid 0, kernel
+- `ShellUserService` verifies `/system_ext/bin/su -c id` (uid 0, shell
   context), reports SELinux/bootloader state, and the app shows `Root active`.
 - The app checks root with `/system_ext/bin/su -c id` from the
   app process, runs root shell commands, lists grant rows from `grants.db`, and

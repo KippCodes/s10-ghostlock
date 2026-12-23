@@ -5,17 +5,20 @@
 #include <errno.h>
 #include <fcntl.h>
 #include <poll.h>
+#include <pty.h>
 #include <signal.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <sys/file.h>
+#include <sys/ioctl.h>
 #include <sys/socket.h>
 #include <sys/stat.h>
 #include <sys/types.h>
 #include <sys/un.h>
 #include <sys/wait.h>
+#include <termios.h>
 #include <time.h>
 #include <unistd.h>
 
@@ -31,6 +34,8 @@
 #define MAX_ARGS 128
 #define MAX_STR 8192
 #define PASS_FDS 4
+#define PRELUDE_PATH "/dev/.s10root/su.env"
+#define FLAG_PTY 0x80000000U
 
 static int write_full(int fd, const void *buf, size_t len) {
     const char *p = buf;
@@ -54,6 +59,58 @@ static int read_full(int fd, void *buf, size_t len) {
         len -= (size_t)n;
     }
     return 1;
+}
+
+static const char prelude_script[] =
+    "pm() { /system/bin/sh /system/bin/pm \"$@\"; }\n"
+    "am() { /system/bin/sh /system/bin/am \"$@\"; }\n"
+    "settings() { /system/bin/sh /system/bin/settings \"$@\"; }\n"
+    "wm() { /system/bin/sh /system/bin/wm \"$@\"; }\n"
+    "svc() { /system/bin/sh /system/bin/svc \"$@\"; }\n"
+    "input() { /system/bin/sh /system/bin/input \"$@\"; }\n"
+    "content() { /system/bin/sh /system/bin/content \"$@\"; }\n"
+    "appops() { /system/bin/sh /system/bin/appops \"$@\"; }\n"
+    "ime() { /system/bin/sh /system/bin/ime \"$@\"; }\n"
+    "bu() { /system/bin/sh /system/bin/bu \"$@\"; }\n"
+    "bmgr() { /system/bin/sh /system/bin/bmgr \"$@\"; }\n"
+    "dpm() { /system/bin/sh /system/bin/dpm \"$@\"; }\n"
+    "locksettings() { /system/bin/sh /system/bin/locksettings \"$@\"; }\n"
+    "uiautomator() { /system/bin/sh /system/bin/uiautomator \"$@\"; }\n"
+    "appwidget() { /system/bin/sh /system/bin/appwidget \"$@\"; }\n"
+    "requestsync() { /system/bin/sh /system/bin/requestsync \"$@\"; }\n"
+    "telecom() { /system/bin/sh /system/bin/telecom \"$@\"; }\n"
+    "device_config() { /system/bin/sh /system/bin/device_config \"$@\"; }\n"
+    "sm() { /system/bin/sh /system/bin/sm \"$@\"; }\n"
+    "vr() { /system/bin/sh /system/bin/vr \"$@\"; }\n"
+    "aod() { /system/bin/sh /system/bin/aod \"$@\"; }\n"
+    "mw() { /system/bin/sh /system/bin/mw \"$@\"; }\n"
+    "hid() { /system/bin/sh /system/bin/hid \"$@\"; }\n"
+    "uinput() { /system/bin/sh /system/bin/uinput \"$@\"; }\n"
+    "mm_events() { /system/bin/sh /system/bin/mm_events \"$@\"; }\n"
+    "abx() { /system/bin/sh /system/bin/abx \"$@\"; }\n"
+    "abx2xml() { /system/bin/sh /system/bin/abx2xml \"$@\"; }\n"
+    "xml2abx() { /system/bin/sh /system/bin/xml2abx \"$@\"; }\n"
+    "ldd() { /system/bin/sh /system/bin/ldd \"$@\"; }\n"
+    "su() { /system/bin/sh /system/bin/su \"$@\"; }\n";
+
+static const char prelude_prefix[] = ". " PRELUDE_PATH " 2>/dev/null\n";
+
+static int with_prelude(const char *cmd, char *out, size_t outsz) {
+    size_t plen = sizeof(prelude_prefix) - 1;
+    size_t clen = strlen(cmd);
+    if (plen + clen >= outsz) return 0;
+    memcpy(out, prelude_prefix, plen);
+    memcpy(out + plen, cmd, clen + 1);
+    return 1;
+}
+
+static void write_prelude(void) {
+    mkdir("/dev/.s10root", 0755);
+    int fd = open(PRELUDE_PATH, O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC, 0644);
+    if (fd < 0) return;
+    write_full(fd, prelude_script, sizeof(prelude_script) - 1);
+    close(fd);
+    chmod(PRELUDE_PATH, 0644);
 }
 
 static void put_u32(unsigned char *p, uint32_t v) {
@@ -404,7 +461,7 @@ static int connect_daemon(void) {
     return fd;
 }
 
-static int run_command(int conn, int fds[PASS_FDS], char **argv, int argc) {
+static int run_command(int conn, int fds[PASS_FDS], char **argv, int argc, int use_pty) {
     pid_t pid = fork();
     if (pid < 0) return 1;
     if (pid == 0) {
@@ -416,12 +473,27 @@ static int run_command(int conn, int fds[PASS_FDS], char **argv, int argc) {
         for (int i = 0; i < PASS_FDS; i++) {
             if (fds[i] > STDERR_FILENO) close(fds[i]);
         }
+        if (use_pty && isatty(STDIN_FILENO)) {
+            if (setsid() >= 0) ioctl(STDIN_FILENO, TIOCSCTTY, 0);
+        }
         setenv("PATH",
                "/product/bin:/apex/com.android.runtime/bin:/apex/com.android.art/bin:"
                "/system_ext/bin:/system/bin:/system/xbin:/vendor/bin", 1);
         setenv("HOME", "/sdcard", 1);
         setenv("USER", "root", 1);
         setenv("LOGNAME", "root", 1);
+        setenv("SHELL", "/system/bin/sh", 1);
+        setenv("ENV", PRELUDE_PATH, 1);
+        /* Run root shells in the shell SELinux domain so Binder works. */
+        char *rcargv[MAX_ARGS + 6];
+        int k = 0;
+        rcargv[k++] = "toybox_vendor";
+        rcargv[k++] = "runcon";
+        rcargv[k++] = "u:r:shell:s0";
+        rcargv[k++] = "/system/bin/sh";
+        for (int i = 1; i < argc && k < MAX_ARGS + 5; i++) rcargv[k++] = argv[i];
+        rcargv[k] = NULL;
+        execv("/vendor/bin/toybox_vendor", rcargv);
         execv("/system/bin/sh", argv);
         _exit(127);
     }
@@ -457,7 +529,9 @@ static void handle_client(int conn, uid_t peer_uid, uid_t own_uid, uid_t shizuku
     unsigned char hdr[8];
     if (!read_full(conn, hdr, sizeof(hdr))) goto out;
     if (get_u32(hdr) != REQ_MAGIC) goto out;
-    uint32_t argc = get_u32(hdr + 4);
+    uint32_t argfield = get_u32(hdr + 4);
+    int use_pty = (argfield & FLAG_PTY) != 0;
+    uint32_t argc = argfield & ~FLAG_PTY;
     if (argc == 0 || argc > MAX_ARGS) goto out;
     char *argv[MAX_ARGS + 1];
     memset(argv, 0, sizeof(argv));
@@ -471,7 +545,7 @@ static void handle_client(int conn, uid_t peer_uid, uid_t own_uid, uid_t shizuku
         if (!argv[i] || !read_full(conn, argv[i], len)) { ok = 0; break; }
     }
     int status = 1;
-    if (ok) status = run_command(conn, fds, argv, (int)argc);
+    if (ok) status = run_command(conn, fds, argv, (int)argc, use_pty);
     else {
         for (int i = 0; i < PASS_FDS; i++) if (fds[i] >= 0) close(fds[i]);
     }
@@ -488,6 +562,7 @@ static void daemon_main(void) {
     signal(SIGPIPE, SIG_IGN);
     umask(0);
     ensure_store();
+    write_prelude();
     uid_t own = (uid_t)-1, shizuku = (uid_t)-1;
     pkg_uid(SELF_PKG, &own);
     pkg_uid(SHIZUKU_PKG, &shizuku);
@@ -533,15 +608,31 @@ static void daemon_main(void) {
     }
 }
 
+static volatile sig_atomic_t g_winch;
+static volatile sig_atomic_t g_stop;
+
+static void on_winch(int sig) {
+    (void)sig;
+    g_winch = 1;
+}
+
+static void on_stop(int sig) {
+    (void)sig;
+    g_stop = 1;
+}
+
 static int client_main(int argc, char **argv) {
     int start = 2; // argv[0] = binary, argv[1] = --su
     char cmdbuf[MAX_STR * 2];
+    char cmd_prefixed[MAX_STR + 1];
     char *shargv[MAX_ARGS + 1];
     int n = 0;
     shargv[n++] = "sh";
     if (start < argc && strcmp(argv[start], "-c") == 0 && start + 1 < argc) {
+        const char *raw = argv[start + 1];
         shargv[n++] = "-c";
-        shargv[n++] = argv[start + 1];
+        if (with_prelude(raw, cmd_prefixed, sizeof(cmd_prefixed))) shargv[n++] = cmd_prefixed;
+        else shargv[n++] = (char *)raw;
         for (int i = start + 2; i < argc && n < MAX_ARGS; i++) shargv[n++] = argv[i];
     } else if (start < argc) {
         cmdbuf[0] = '\0';
@@ -555,7 +646,8 @@ static int client_main(int argc, char **argv) {
             cmdbuf[used] = '\0';
         }
         shargv[n++] = "-c";
-        shargv[n++] = cmdbuf;
+        if (with_prelude(cmdbuf, cmd_prefixed, sizeof(cmd_prefixed))) shargv[n++] = cmd_prefixed;
+        else shargv[n++] = cmdbuf;
     } else {
         // no args: interactive-ish shell
     }
@@ -576,21 +668,49 @@ static int client_main(int argc, char **argv) {
         close(conn);
         return 13;
     }
+    int use_pty = isatty(STDIN_FILENO) && isatty(STDOUT_FILENO) && isatty(STDERR_FILENO);
+    int master = -1, slave = -1;
+    if (use_pty) {
+        struct winsize ws;
+        memset(&ws, 0, sizeof(ws));
+        ioctl(STDIN_FILENO, TIOCGWINSZ, &ws);
+        if (openpty(&master, &slave, NULL, NULL, &ws) != 0) {
+            use_pty = 0;
+            master = -1;
+            slave = -1;
+        }
+    }
     int cwdfd = open(".", O_RDONLY | O_DIRECTORY | O_CLOEXEC);
     if (cwdfd < 0) {
+        if (master >= 0) close(master);
+        if (slave >= 0) close(slave);
         close(conn);
         return 1;
     }
-    int fds[PASS_FDS] = {STDIN_FILENO, STDOUT_FILENO, STDERR_FILENO, cwdfd};
+    int fds[PASS_FDS];
+    if (use_pty) {
+        fds[0] = slave;
+        fds[1] = slave;
+        fds[2] = slave;
+        fds[3] = cwdfd;
+    } else {
+        fds[0] = STDIN_FILENO;
+        fds[1] = STDOUT_FILENO;
+        fds[2] = STDERR_FILENO;
+        fds[3] = cwdfd;
+    }
     if (!send_fds(conn, fds)) {
         close(cwdfd);
+        if (master >= 0) close(master);
+        if (slave >= 0) close(slave);
         close(conn);
         return 1;
     }
     close(cwdfd);
+    if (slave >= 0) close(slave);
     unsigned char hdr[8];
     put_u32(hdr, REQ_MAGIC);
-    put_u32(hdr + 4, (uint32_t)n);
+    put_u32(hdr + 4, (uint32_t)n | (use_pty ? FLAG_PTY : 0));
     int ok = write_full(conn, hdr, sizeof(hdr));
     for (int i = 0; i < n && ok; i++) {
         size_t ll = strlen(shargv[i]);
@@ -599,8 +719,109 @@ static int client_main(int argc, char **argv) {
         put_u32(lb, (uint32_t)ll);
         ok = write_full(conn, lb, 4) && write_full(conn, shargv[i], ll);
     }
+    if (!ok) {
+        if (master >= 0) close(master);
+        close(conn);
+        return 1;
+    }
     unsigned char sb[4];
-    if (!ok || !read_full(conn, sb, sizeof(sb))) {
+    if (use_pty) {
+        struct termios saved_tio;
+        int raw_set = 0;
+        struct sigaction sa, old_winch;
+        int winch_set = 0;
+        g_winch = 0;
+        g_stop = 0;
+        memset(&sa, 0, sizeof(sa));
+        sa.sa_handler = on_winch;
+        sigemptyset(&sa.sa_mask);
+        sa.sa_flags = 0;
+        if (sigaction(SIGWINCH, &sa, &old_winch) == 0) winch_set = 1;
+        sa.sa_handler = on_stop;
+        sigaction(SIGHUP, &sa, NULL);
+        sigaction(SIGTERM, &sa, NULL);
+        signal(SIGPIPE, SIG_IGN);
+        signal(SIGINT, SIG_IGN);
+        signal(SIGQUIT, SIG_IGN);
+        if (tcgetattr(STDIN_FILENO, &saved_tio) == 0) {
+            struct termios raw = saved_tio;
+            cfmakeraw(&raw);
+            if (tcsetattr(STDIN_FILENO, TCSANOW, &raw) == 0) raw_set = 1;
+        }
+        int stdin_open = 1;
+        int pty_err = 0;
+        char buf[4096];
+        for (;;) {
+            if (g_stop) {
+                pty_err = 1;
+                break;
+            }
+            if (g_winch) {
+                g_winch = 0;
+                struct winsize ws;
+                if (ioctl(STDIN_FILENO, TIOCGWINSZ, &ws) == 0)
+                    ioctl(master, TIOCSWINSZ, &ws);
+            }
+            struct pollfd pfds[2];
+            int nf = 0, in_idx = -1, m_idx;
+            if (stdin_open) {
+                in_idx = nf;
+                pfds[nf].fd = STDIN_FILENO;
+                pfds[nf].events = POLLIN;
+                pfds[nf].revents = 0;
+                nf++;
+            }
+            m_idx = nf;
+            pfds[nf].fd = master;
+            pfds[nf].events = POLLIN;
+            pfds[nf].revents = 0;
+            nf++;
+            int pr = poll(pfds, (nfds_t)nf, 200);
+            if (pr < 0) {
+                if (errno == EINTR) continue;
+                pty_err = 1;
+                break;
+            }
+            if (pr == 0) continue;
+            if (pfds[m_idx].revents & (POLLIN | POLLHUP | POLLERR)) {
+                ssize_t r = read(master, buf, sizeof(buf));
+                if (r > 0) {
+                    if (!write_full(STDOUT_FILENO, buf, (size_t)r)) {
+                        pty_err = 1;
+                        break;
+                    }
+                } else if (r == 0) {
+                    break;
+                } else if (errno != EINTR) {
+                    break;
+                }
+            }
+            if (stdin_open && in_idx >= 0 &&
+                (pfds[in_idx].revents & (POLLIN | POLLHUP | POLLERR))) {
+                ssize_t r = read(STDIN_FILENO, buf, sizeof(buf));
+                if (r > 0) {
+                    if (!write_full(master, buf, (size_t)r)) {
+                        pty_err = 1;
+                        break;
+                    }
+                } else if (r == 0) {
+                    char eof = 0x04;
+                    write_full(master, &eof, 1);
+                    stdin_open = 0;
+                } else if (errno != EINTR) {
+                    stdin_open = 0;
+                }
+            }
+        }
+        if (raw_set) tcsetattr(STDIN_FILENO, TCSANOW, &saved_tio);
+        if (winch_set) sigaction(SIGWINCH, &old_winch, NULL);
+        close(master);
+        if (pty_err) {
+            close(conn);
+            return 1;
+        }
+    }
+    if (!read_full(conn, sb, sizeof(sb))) {
         close(conn);
         return 1;
     }
