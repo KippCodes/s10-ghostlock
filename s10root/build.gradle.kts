@@ -5,8 +5,8 @@ plugins {
     id("org.jetbrains.kotlin.plugin.compose") version "2.4.10"
 }
 
-val appVersionName = providers.gradleProperty("s10rootVersionName").orElse("1.0").get()
-val appVersionCode = providers.gradleProperty("s10rootVersionCode").orElse("1").get().toInt()
+val appVersionName = providers.gradleProperty("s10rootVersionName").orElse("1.1.0").get()
+val appVersionCode = providers.gradleProperty("s10rootVersionCode").orElse("10100").get().toInt()
 
 android {
     namespace = "com.beyond1q.s10root"

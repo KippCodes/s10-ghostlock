@@ -115,9 +115,9 @@ the build uses a local debug key.
 ## Releases
 
 The Release workflow in `.github/workflows/release.yml` builds, signs, and
-publishes a GitHub Release when you push a version tag such as `v1.0.0`. The
-tag sets the app version: `v1.0.0` gives version name `1.0.0` and version code
-`10000` (`major * 10000 + minor * 100 + patch`; minor and patch are 0-99).
+publishes a GitHub Release when you push a version tag such as `v1.1.0`. The
+tag sets the app version: `v1.1.0` gives version name `1.1.0` and version code
+`10100` (`major * 10000 + minor * 100 + patch`; minor and patch are 0-99).
 Each release contains `s10root-<version>.apk` and `SHA256SUMS`.
 
 Release builds use the repository secrets `RELEASE_KEYSTORE_BASE64` (a
