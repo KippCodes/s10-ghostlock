@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# Build s10root.apk without Gradle.
-# Uses ANDROID_HOME, ANDROID_NDK_HOME/NDK_ROOT, JAVA_HOME, or the portable
-# toolchain in $HOME/.cache/s10root-toolchain (see README).
+# Build s10root.apk with Gradle, Jetpack Compose, and Miuix.
+# Uses ANDROID_HOME, NDK_ROOT/ANDROID_NDK_HOME, JAVA_HOME (JDK 21+), or the
+# portable toolchain in $HOME/.cache/s10root-toolchain (see README).
 # S10 Root: open-source port run through Shizuku shell, then a built-in
 # memory-only root daemon (no Magisk). Requires Shizuku started from Wireless debugging.
 set -euo pipefail
@@ -10,63 +10,47 @@ HERE=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
 PROJECT_ROOT=$(cd -- "$HERE/.." && pwd)
 
 TOOLCHAIN=${S10ROOT_TOOLCHAIN:-$HOME/.cache/s10root-toolchain}
-SDK=${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}
+SDK=${ANDROID_HOME:-${ANDROID_SDK_ROOT:-$TOOLCHAIN/sdk}}
+[ -d "$SDK" ] || { echo "missing Android SDK (set ANDROID_HOME)" >&2; exit 1; }
+export ANDROID_HOME="$SDK"
+export ANDROID_SDK_ROOT="$SDK"
 
-JDK=${S10ROOT_JDK:-${JAVA_HOME:-$TOOLCHAIN/jdk}}
-if [ ! -x "$JDK/bin/javac" ] && [ -x "$TOOLCHAIN/jdk/bin/javac" ]; then
-    JDK=$TOOLCHAIN/jdk
-fi
-[ -x "$JDK/bin/javac" ] || { echo "missing JDK (set JAVA_HOME or S10ROOT_JDK)" >&2; exit 1; }
-
-BT=${S10ROOT_BUILD_TOOLS:-}
-if [ -z "$BT" ] && [ -x "$TOOLCHAIN/bt-extract/android-15/aapt2" ]; then
-    BT=$TOOLCHAIN/bt-extract/android-15
-fi
-if [ -z "$BT" ] && [ -n "$SDK" ]; then
-    if [ -x "$SDK/build-tools/35.0.0/aapt2" ]; then
-        BT=$SDK/build-tools/35.0.0
-    else
-        for dir in "$SDK"/build-tools/*; do
-            if [ -x "$dir/aapt2" ]; then
-                BT=$dir
-            fi
-        done
+JDK=""
+for candidate in "${S10ROOT_JDK:-}" "${JAVA_HOME:-}" "$TOOLCHAIN/jdk21" "$TOOLCHAIN/jdk"; do
+    [ -n "$candidate" ] && [ -x "$candidate/bin/javac" ] && [ -x "$candidate/bin/java" ] || continue
+    major=$("$candidate/bin/java" -version 2>&1 | awk -F'"' '/version/ { split($2, v, "."); print v[1]; exit }')
+    if [ "${major:-0}" -ge 21 ] 2>/dev/null; then
+        JDK=$candidate
+        break
     fi
-fi
-[ -n "$BT" ] || { echo "missing Android build-tools (set S10ROOT_BUILD_TOOLS or ANDROID_HOME)" >&2; exit 1; }
+done
+[ -n "$JDK" ] || { echo "JDK 21 or newer required (set JAVA_HOME or S10ROOT_JDK)" >&2; exit 1; }
+export JAVA_HOME="$JDK"
+export PATH="$JDK/bin:$PATH"
 
-PLATFORM_DIR=${S10ROOT_PLATFORM_DIR:-}
-if [ -z "$PLATFORM_DIR" ] && [ -f "$TOOLCHAIN/plat-extract/android-35/android.jar" ]; then
-    PLATFORM_DIR=$TOOLCHAIN/plat-extract/android-35
+BT=${S10ROOT_BUILD_TOOLS:-$SDK/build-tools/36.1.0}
+[ -x "$BT/aapt2" ] || { echo "missing Android build-tools 36.1.0 (set S10ROOT_BUILD_TOOLS or ANDROID_HOME)" >&2; exit 1; }
+if [ ! -f "$SDK/platforms/android-37.0/android.jar" ] && [ ! -f "$SDK/platforms/android-37/android.jar" ]; then
+    echo "missing Android platform 37 (install platforms;android-37.0)" >&2
+    exit 1
 fi
-if [ -z "$PLATFORM_DIR" ] && [ -n "$SDK" ] && [ -f "$SDK/platforms/android-35/android.jar" ]; then
-    PLATFORM_DIR=$SDK/platforms/android-35
-fi
-[ -n "$PLATFORM_DIR" ] || { echo "missing Android platform android-35 (set S10ROOT_PLATFORM_DIR or ANDROID_HOME)" >&2; exit 1; }
-ANDROID_JAR=$PLATFORM_DIR/android.jar
 
 for cmd in zip unzip sha256sum; do
     command -v "$cmd" >/dev/null 2>&1 || { echo "missing build command: $cmd" >&2; exit 1; }
 done
-for tool in "$JDK/bin/javac" "$JDK/bin/java" "$JDK/bin/jar" "$JDK/bin/keytool" \
-            "$BT/aapt2" "$BT/aidl" "$BT/d8" "$BT/zipalign" "$BT/apksigner" "$ANDROID_JAR"; do
+for tool in "$JDK/bin/java" "$JDK/bin/keytool" "$BT/zipalign" "$BT/apksigner"; do
     [ -e "$tool" ] || { echo "missing build tool: $tool" >&2; exit 1; }
 done
-export JAVA_HOME="$JDK"
-export PATH="$JDK/bin:$PATH"
 
 VERSION_ARGS=()
-if [ -n "${S10ROOT_VERSION_NAME:-}" ] || [ -n "${S10ROOT_VERSION_CODE:-}" ]; then
-    VERSION_ARGS+=(--replace-version)
-fi
 if [ -n "${S10ROOT_VERSION_NAME:-}" ]; then
-    VERSION_ARGS+=(--version-name "$S10ROOT_VERSION_NAME")
+    VERSION_ARGS+=("-Ps10rootVersionName=$S10ROOT_VERSION_NAME")
 fi
 if [ -n "${S10ROOT_VERSION_CODE:-}" ]; then
     case "$S10ROOT_VERSION_CODE" in
         ''|*[!0-9]*) echo "S10ROOT_VERSION_CODE must be a positive integer" >&2; exit 1 ;;
     esac
-    VERSION_ARGS+=(--version-code "$S10ROOT_VERSION_CODE")
+    VERSION_ARGS+=("-Ps10rootVersionCode=$S10ROOT_VERSION_CODE")
 fi
 
 # Open-source port + built-in root daemon (no Magisk, no prebuilt exploit).
@@ -95,86 +79,53 @@ for spec in "${PAYLOAD_FILES[@]}"; do
     [ -f "$src" ] || { echo "missing payload source: $src" >&2; exit 1; }
 done
 
-BUILD="$HERE/build"
+STAGE="$HERE/build-payload"
+ASSETS="$HERE/payload-assets"
 OUT="$HERE/s10root.apk"
-rm -rf "$BUILD"
-mkdir -p "$BUILD"/{gen,classes,dex,res,payload,assets,apk}
+rm -rf "$STAGE" "$ASSETS" "$HERE/build"
+mkdir -p "$STAGE/payload" "$ASSETS"
 
 # ---------------------------------------------------------------- payload zip
 
 for spec in "${PAYLOAD_FILES[@]}"; do
     src=${spec%%:*}
     rel=${spec#*:}
-    mkdir -p "$BUILD/payload/$(dirname "$rel")"
-    cp "$src" "$BUILD/payload/$rel"
+    mkdir -p "$STAGE/payload/$(dirname "$rel")"
+    cp "$src" "$STAGE/payload/$rel"
 done
 
 (
-    cd "$BUILD/payload"
+    cd "$STAGE/payload"
     find . -type f ! -name manifest.txt | sed 's|^\./||' | LC_ALL=C sort | \
     while IFS= read -r rel; do
         hash=$(sha256sum "$rel" | awk '{print $1}')
         size=$(stat -c %s "$rel")
         printf '%s  %s  %s\n' "$hash" "$size" "$rel"
     done
-) > "$BUILD/manifest.txt"
-mv "$BUILD/manifest.txt" "$BUILD/payload/manifest.txt"
+) > "$STAGE/manifest.txt"
+mv "$STAGE/manifest.txt" "$STAGE/payload/manifest.txt"
 
 (
-    cd "$BUILD/payload"
+    cd "$STAGE/payload"
     find . -type f | sed 's|^\./||' | LC_ALL=C sort | \
-        zip -q -X "$BUILD/assets/payload.zip" -@
+        zip -q -X "$STAGE/payload.zip" -@
 )
+cp "$STAGE/payload.zip" "$ASSETS/payload.zip"
 
-# ---------------------------------------------------------------- aidl + resources
+# ---------------------------------------------------------------- Gradle app build
 
-"$BT/aidl" --lang=java -I"$HERE/aidl" -o"$BUILD/gen" \
-    "$HERE/aidl/com/beyond1q/s10root/IS10RootCallback.aidl" \
-    "$HERE/aidl/com/beyond1q/s10root/IS10RootShell.aidl"
+GRADLE="$HERE/gradlew"
+if [ -x "$TOOLCHAIN/gradle-9.7.0/bin/gradle" ]; then
+    GRADLE="$TOOLCHAIN/gradle-9.7.0/bin/gradle"
+fi
+"$GRADLE" -p "$HERE" --console=plain "${VERSION_ARGS[@]}" :assembleRelease
 
-"$BT/aapt2" compile --dir "$HERE/res" -o "$BUILD/res/res.zip"
-"$BT/aapt2" link \
-    -o "$BUILD/apk/unsigned.apk" \
-    -I "$ANDROID_JAR" \
-    --manifest "$HERE/AndroidManifest.xml" \
-    -R "$BUILD/res/res.zip" \
-    -A "$BUILD/assets" \
-    --java "$BUILD/gen" \
-    --auto-add-overlay \
-    "${VERSION_ARGS[@]}"
+UNSIGNED="$HERE/build/outputs/apk/release/s10root-release-unsigned.apk"
+[ -f "$UNSIGNED" ] || { echo "missing Gradle release output: $UNSIGNED" >&2; exit 1; }
 
-# ---------------------------------------------------------------- java + dex
+# ---------------------------------------------------------------- align + sign
 
-find "$HERE/java" "$BUILD/gen" -name '*.java' | LC_ALL=C sort > "$BUILD/sources.txt"
-"$JDK/bin/javac" \
-    -source 8 -target 8 -Xlint:-options \
-    -encoding UTF-8 \
-    -classpath "$ANDROID_JAR:$HERE/libs/*" \
-    -d "$BUILD/classes" \
-    @"$BUILD/sources.txt"
-
-"$JDK/bin/jar" cf "$BUILD/classes.jar" -C "$BUILD/classes" .
-
-"$BT/d8" \
-    --min-api 31 \
-    --lib "$ANDROID_JAR" \
-    --output "$BUILD/dex" \
-    "$BUILD/classes.jar" \
-    "$HERE/libs/api-13.1.5.jar" \
-    "$HERE/libs/provider-13.1.5.jar" \
-    "$HERE/libs/aidl-13.1.5.jar" \
-    "$HERE/libs/shared-13.1.5.jar" \
-    "$HERE/libs/androidx-annotation-1.3.0.jar"
-
-# ---------------------------------------------------------------- package + sign
-
-cp "$BUILD/apk/unsigned.apk" "$BUILD/apk/unaligned.apk"
-(
-    cd "$BUILD/dex"
-    zip -q -X "$BUILD/apk/unaligned.apk" classes*.dex
-)
-
-"$BT/zipalign" -f -p 4 "$BUILD/apk/unaligned.apk" "$BUILD/apk/aligned.apk"
+"$BT/zipalign" -f -p 4 "$UNSIGNED" "$STAGE/aligned.apk"
 
 if [ -n "${S10ROOT_KEYSTORE:-}" ]; then
     KEYSTORE=$S10ROOT_KEYSTORE
@@ -208,12 +159,16 @@ fi
     --min-sdk-version 31 \
     --v1-signing-enabled true --v2-signing-enabled true --v3-signing-enabled true \
     --out "$OUT" \
-    "$BUILD/apk/aligned.apk"
+    "$STAGE/aligned.apk"
 
-unzip -Z1 "$OUT" > "$BUILD/apk/entries.txt"
-grep -qx 'classes.dex' "$BUILD/apk/entries.txt" || { echo "missing classes.dex in APK" >&2; exit 1; }
-grep -qx 'assets/payload.zip' "$BUILD/apk/entries.txt" || { echo "missing assets/payload.zip in APK" >&2; exit 1; }
-ACTUAL_PAYLOAD=$(unzip -Z1 "$BUILD/assets/payload.zip" | LC_ALL=C sort)
+# ---------------------------------------------------------------- verify APK
+
+unzip -Z1 "$OUT" > "$STAGE/entries.txt"
+grep -qE '^classes[0-9]*\.dex$' "$STAGE/entries.txt" || { echo "missing classes.dex in APK" >&2; exit 1; }
+grep -qx 'assets/payload.zip' "$STAGE/entries.txt" || { echo "missing assets/payload.zip in APK" >&2; exit 1; }
+unzip -p "$OUT" assets/payload.zip > "$STAGE/packaged-payload.zip"
+cmp -s "$ASSETS/payload.zip" "$STAGE/packaged-payload.zip" || { echo "packaged payload.zip differs from staged payload" >&2; exit 1; }
+ACTUAL_PAYLOAD=$(unzip -Z1 "$STAGE/packaged-payload.zip" | LC_ALL=C sort)
 EXPECTED_PAYLOAD=$({
     for spec in "${PAYLOAD_FILES[@]}"; do
         printf '%s\n' "${spec#*:}"
@@ -224,7 +179,7 @@ EXPECTED_PAYLOAD=$({
     echo "payload.zip entries do not match PAYLOAD_FILES" >&2
     exit 1
 }
-UNEXPECTED_SHIZUKU=$(unzip -Z1 "$BUILD/assets/payload.zip" | grep -i 'shizuku' | grep -vxE 'shizuku_(setup|root)\.sh' || true)
+UNEXPECTED_SHIZUKU=$(unzip -Z1 "$STAGE/packaged-payload.zip" | grep -i 'shizuku' | grep -vxE 'shizuku_(setup|root)\.sh' || true)
 if [ -n "$UNEXPECTED_SHIZUKU" ]; then
     echo "unexpected Shizuku payload entry: $UNEXPECTED_SHIZUKU" >&2
     exit 1

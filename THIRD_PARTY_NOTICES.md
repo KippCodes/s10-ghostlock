@@ -7,7 +7,19 @@ The app bundles these unmodified prebuilt JAR files in `s10root/libs/`:
 | File | Project | Copyright | License |
 | --- | --- | --- | --- |
 | `api-13.1.5.jar`, `provider-13.1.5.jar`, `aidl-13.1.5.jar`, `shared-13.1.5.jar` | [Shizuku-API](https://github.com/RikkaApps/Shizuku-API) by RikkaApps | Copyright (c) 2021 RikkaW | [MIT License](LICENSES/Shizuku-API-MIT.txt) |
-| `androidx-annotation-1.3.0.jar` | [AndroidX Annotation](https://developer.android.com/jetpack/androidx/releases/annotation) by the Android Open Source Project | Copyright The Android Open Source Project | [Apache License 2.0](LICENSE) |
+
+## Build and UI dependencies
+
+The Gradle build resolves these dependencies from Google Maven and Maven
+Central and packages them into the APK. They are not copied into this
+repository.
+
+| Component | Project | Copyright | License |
+| --- | --- | --- | --- |
+| Miuix 0.9.4 (`miuix-ui-android`, `miuix-icons-android`) | [compose-miuix-ui/miuix](https://github.com/compose-miuix-ui/miuix) | Copyright compose-miuix-ui contributors | [Apache License 2.0](LICENSE) |
+| Jetpack Compose and AndroidX libraries | [AndroidX](https://developer.android.com/jetpack/androidx) by the Android Open Source Project | Copyright The Android Open Source Project | [Apache License 2.0](LICENSE) |
+| Kotlin standard library and compiler plugin | [Kotlin](https://kotlinlang.org/) by JetBrains | Copyright JetBrains s.r.o. | [Apache License 2.0](LICENSE) |
+| Gradle wrapper (`s10root/gradlew`, `s10root/gradle/wrapper/`) | [Gradle](https://gradle.org/) | Copyright Gradle, Inc. and contributors | [Apache License 2.0](LICENSE) |
 
 The full MIT license text for Shizuku-API is in
 [`LICENSES/Shizuku-API-MIT.txt`](LICENSES/Shizuku-API-MIT.txt). The full Apache
@@ -23,9 +35,10 @@ research and device-port projects, including:
 - ghostlock-z3q
 - mrx-w09-ghostlock
 - Root My Galaxy Payloads
+- Aster / APatch Miuix UI (GPL-3.0; reviewed for the general Miuix shell layout and screen structure; no source or assets are bundled, and the S10 Root Compose UI is independently written with the Miuix library)
 
-Those projects are not bundled in this repository. Their licenses are
-Apache License 2.0 and MIT.
+Those projects are not bundled in this repository. Aster is licensed under
+GPL-3.0; the other listed projects use Apache License 2.0 or MIT.
 
 Some interfaces, structure offsets, and protocol details in the port were
 documented from the behavior and layout of an earlier closed exploit binary

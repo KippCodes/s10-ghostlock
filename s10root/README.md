@@ -1,8 +1,8 @@
 # S10 Root
 
-Android app for temporary, memory-only root on the Samsung Galaxy S10
-(`SM-G973U1`). It runs the open-source exploit in `../s10ghostlock-port`
-through Shizuku and starts its own root daemon (`s10su`).
+Android app for Temp Root on the Samsung Galaxy S10 (`SM-G973U1`). It runs
+the open-source exploit in `../s10ghostlock-port` through Shizuku and starts
+its own root daemon (`s10su`).
 
 Nothing is flashed. The bootloader stays locked. A reboot restores stock.
 
@@ -11,14 +11,31 @@ results, see the [root README](../README.md).
 
 ## UI
 
-The app has a dark, graphite diagnostic UI with three bottom-nav screens:
+The app uses Kotlin, Jetpack Compose, and the Miuix component library
+(`top.yukonga.miuix.kmp:miuix-ui-android` and `miuix-icons-android` 0.9.4,
+Apache-2.0). The shell follows Aster's Miuix style: large-title top bars,
+rounded cards, Miuix dialogs, and a floating pill navigation bar. It follows
+the system light/dark theme and, on Android 12+, the system dynamic color
+palette like Aster (`MonetSystem`). The Compose UI and layout code are
+written for this project; no Aster source or assets are bundled.
 
-- **Home**: root-state panel with plain-language status and **Root this phone**,
-  compact device summary with expandable/copyable **Device details**, a separate
-  Shizuku bridge area, and a latest-event preview.
-- **Root**: built-in root manager status, root shell, and superuser grants with
-  **Revoke**. No Magisk, no KernelSU.
-- **Logs**: the full diagnostic activity log with **Copy**.
+The floating navigation bar has four tabs:
+
+- **Home**: Miuix status card with plain-language root state and **Root this
+  phone** or **Reboot to remove root**, device cards with expandable and
+  copyable **Device details**, a Shizuku bridge card, and a
+  latest-event preview.
+- **Root**: root status card with daemon PID and refresh, plus a Miuix text
+  field, **Run command**, and monospaced terminal output for the root shell.
+  No Magisk, no KernelSU.
+- **Superuser**: apps that asked for root, with the grant policy, expiry, and
+  **Revoke**. The Allow/Deny prompt uses a Miuix centered dialog and the same
+  duration choices as before.
+- **Logs**: the full diagnostic activity log with **Copy** in the top bar.
+
+The app project is built with Gradle 9.7.0, Android Gradle Plugin 9.3.1,
+Kotlin 2.4.10, Compose BOM 2026.08.00, compile SDK 37, and JDK 21. The
+`s10root/gradlew` wrapper downloads Gradle on first use.
 
 ## Flow
 
@@ -52,8 +69,8 @@ exploit: SELinux blocks `/dev/ashmem`, `perf_event_open`, and tracefs there.
   because it runs in the kernel SELinux domain, where `cmd activity` is not
   reachable directly.
 - `ShellUserService` verifies `/system_ext/bin/su -c id` (uid 0, kernel
-  context), reports SELinux/bootloader state, and the app shows `Rooted`.
-- The **Root** screen checks root with `/system_ext/bin/su -c id` from the
+  context), reports SELinux/bootloader state, and the app shows `Root active`.
+- The app checks root with `/system_ext/bin/su -c id` from the
   app process, runs root shell commands, lists grant rows from `grants.db`, and
   rewrites the file on **Revoke**.
 - The root helper loop claims `/sdcard/cmd.sh` atomically with `mv` to
@@ -70,11 +87,15 @@ No closed exploit binary, Magisk, or KernelSU is bundled or used.
   zygote mount namespaces).
 - `payload/rootd_setup.sh`: stages and starts the daemon, builds the mirror in
   the init and zygote namespaces, and installs the `su` wrappers.
-- `java/com/beyond1q/s10root/MainActivity.java`: Home, Root, and Logs UI.
+- `java/com/beyond1q/s10root/MainActivity.kt`: Compose host activity.
+- `java/com/beyond1q/s10root/S10RootUi.kt`: Compose/Miuix theme, shell, Home,
+  Root, Superuser, Logs, and dialogs.
+- `java/com/beyond1q/s10root/RootController.kt`: root state, Shizuku bridge,
+  root shell, grants, and logs.
 - `java/com/beyond1q/s10root/ShellUserService.java`: Shizuku shell payload
   runner.
-- `java/com/beyond1q/s10root/SuperuserRequestActivity.java`: Allow/Deny
-  prompt; `android:exported="true"` so the daemon can launch it.
+- `java/com/beyond1q/s10root/SuperuserRequestActivity.kt`: Compose/Miuix
+  Allow/Deny prompt; `android:exported="true"` so the daemon can launch it.
 
 ## Build
 

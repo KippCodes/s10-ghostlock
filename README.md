@@ -1,8 +1,8 @@
 # S10 GhostLock
 
-Experimental, memory-only root for the Samsung Galaxy S10 (`SM-G973U1`) on one
-exact firmware build. This repository contains an Android app and the
-open-source exploit port it runs.
+Experimental Temp Root for the Samsung Galaxy S10 (`SM-G973U1`) on one exact
+firmware build. Root lives in memory only; a reboot restores stock. This
+repository contains an Android app and the open-source exploit port it runs.
 
 > **Warning:** This is security research software. A kernel exploit can crash
 > or reboot your phone. Use it only on the exact model and build below, and
@@ -24,7 +24,7 @@ open-source exploit port it runs.
 
 | Path | Contents |
 | --- | --- |
-| `s10root/` | Android app: diagnostic UI, Shizuku shell service, built-in memory-only root manager (`s10su`), and `/system/bin` mirror helper (`s10binmgr`). |
+| `s10root/` | Android app (Kotlin, Jetpack Compose, Miuix): root and superuser UI, Shizuku shell service, built-in Temp Root manager (`s10su`), and `/system/bin` mirror helper (`s10binmgr`). |
 | `s10ghostlock-port/` | Open-source C port of the GhostLock chain for the target kernel. |
 | `build.sh` | Builds the exploit port and then the app. |
 
@@ -50,10 +50,11 @@ state stay in memory only.
 
 - Linux x86_64
 - Bash, `zip`, `unzip`, `sha256sum`, and standard coreutils
-- JDK 17 or newer
+- JDK 21 or newer
 - Android NDK r27c (`27.2.12479018`)
-- Android SDK build-tools 35 (`aapt2`, `aidl`, `d8`, `zipalign`, `apksigner`)
-- Android SDK platform 35 (`android.jar`)
+- Android SDK build-tools 36.1.0 (`aapt2`, `zipalign`, `apksigner`)
+- Android SDK platform 37.0 (`platforms;android-37.0`)
+- Gradle 9.7.0 (downloaded by the included `s10root/gradlew` wrapper on first build)
 
 ### To run
 
@@ -79,7 +80,8 @@ cd s10-ghostlock
 The script builds:
 
 1. `s10ghostlock-port/out/s10ghostlock_s10`
-2. `s10root/s10root.apk`
+2. `s10root/native/s10su` and `s10root/native/s10binmgr`
+3. `s10root/s10root.apk` from the Gradle/Compose/Miuix app project, then aligns and signs it
 
 The Build workflow in `.github/workflows/build.yml` runs the same clean-clone
 build on pushes and pull requests and uploads a debug-signed APK artifact.
@@ -92,22 +94,24 @@ The build scripts accept these environment variables:
 
 | Variable | Purpose |
 | --- | --- |
-| `ANDROID_HOME` or `ANDROID_SDK_ROOT` | Android SDK root. The app script prefers `build-tools/35.0.0/` and `platforms/android-35/`. |
+| `ANDROID_HOME` or `ANDROID_SDK_ROOT` | Android SDK root. The app needs `platforms/android-37.0` and `build-tools/36.1.0`. |
 | `ANDROID_NDK_HOME` or `ANDROID_NDK_ROOT` | Android NDK r27c root. |
-| `JAVA_HOME` | JDK root. |
+| `JAVA_HOME` | JDK 21+ root. Older JDKs are skipped if the portable JDK 21 is present. |
 | `NDK_ROOT` | NDK root for both build scripts. It takes priority over `ANDROID_NDK_HOME` and `ANDROID_NDK_ROOT`. |
 | `S10ROOT_TOOLCHAIN` | Portable toolchain folder. Default: `$HOME/.cache/s10root-toolchain`. |
-| `S10ROOT_JDK`, `S10ROOT_BUILD_TOOLS`, `S10ROOT_PLATFORM_DIR`, `S10ROOT_NDK` | Explicit paths for individual app build tools. |
-| `S10ROOT_VERSION_NAME`, `S10ROOT_VERSION_CODE` | Optional version overrides for the app manifest. |
+| `S10ROOT_JDK`, `S10ROOT_BUILD_TOOLS`, `S10ROOT_NDK` | Explicit paths for individual app build tools. |
+| `S10ROOT_VERSION_NAME`, `S10ROOT_VERSION_CODE` | Optional version overrides for the app. |
 | `S10ROOT_KEYSTORE`, `S10ROOT_KEYSTORE_PASSWORD`, `S10ROOT_KEY_ALIAS`, `S10ROOT_KEY_PASSWORD` | Optional release signing settings. Without them, the build uses a local debug key. |
 
 The app script also accepts this portable toolchain layout:
 
 ```text
 $HOME/.cache/s10root-toolchain/
-├── jdk/
-├── bt-extract/android-15/
-├── plat-extract/android-35/
+├── jdk21/
+├── gradle-9.7.0/          (optional; otherwise gradlew downloads it)
+├── sdk/
+│   ├── platforms/android-37.0/
+│   └── build-tools/36.1.0/
 └── android-ndk-r27c/
 ```
 
@@ -170,7 +174,7 @@ upgrade the old one in place.
    The app needs this permission to read the grant store under
    `/sdcard/.s10root-su` and to save Allow/Deny responses.
 4. Tap **Root this phone** on the Home screen.
-5. When the app shows **Rooted**, open the **Root** screen to run commands or
+5. When the app shows **Root active**, open the **Root** screen to run commands or
    manage superuser grants.
 6. Reboot the phone to drop root and remove all mounts.
 

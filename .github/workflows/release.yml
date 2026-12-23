@@ -18,11 +18,11 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Set up JDK 17
+      - name: Set up JDK 21
         uses: actions/setup-java@v5
         with:
           distribution: temurin
-          java-version: '17'
+          java-version: '21'
 
       - name: Install Android SDK packages
         run: |
@@ -33,7 +33,7 @@ jobs:
           fi
           test -n "$SDKMANAGER"
           yes | "$SDKMANAGER" --licenses >/dev/null || true
-          "$SDKMANAGER" --install "platforms;android-35" "build-tools;35.0.0" "ndk;27.2.12479018"
+          "$SDKMANAGER" --install "platforms;android-37.0" "build-tools;36.1.0" "ndk;27.2.12479018"
 
       - name: Install build utilities
         run: sudo apt-get update && sudo apt-get install -y zip unzip
@@ -91,8 +91,8 @@ jobs:
           VERSION_CODE: ${{ steps.version.outputs.version_code }}
         run: |
           SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
-          AAPT2="$SDK_ROOT/build-tools/35.0.0/aapt2"
-          APKSIGNER="$SDK_ROOT/build-tools/35.0.0/apksigner"
+          AAPT2="$SDK_ROOT/build-tools/36.1.0/aapt2"
+          APKSIGNER="$SDK_ROOT/build-tools/36.1.0/apksigner"
           BADGING=$("$AAPT2" dump badging s10root/s10root.apk)
           printf '%s\n' "$BADGING" | head -n 4
           EXPECTED="package: name='com.beyond1q.s10root' versionCode='${VERSION_CODE}' versionName='${VERSION_NAME}'"

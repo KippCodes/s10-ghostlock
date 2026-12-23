@@ -222,7 +222,7 @@ public final class ShellUserService extends IS10RootShell.Stub {
             if (!locked.isEmpty()) {
                 sendOutput(callback, "[*] bootloader locked: " + locked);
             }
-            sendOutput(callback, "[+] root is live and memory-only");
+            sendOutput(callback, "[+] Temp Root is live");
             sendOutput(callback, "[+] reboot drops root; nothing was flashed");
             exitCode = 0;
         } catch (Throwable t) {
@@ -474,7 +474,7 @@ public final class ShellUserService extends IS10RootShell.Stub {
         }
         sendOutput(callback, "[+] Shizuku root server pid: " + srv);
         runShellCapture("/system/bin/am force-stop moe.shizuku.privileged.api", 15);
-        sendOutput(callback, "[+] root is live and memory-only");
+        sendOutput(callback, "[+] Temp Root is live");
         sendOutput(callback, "[+] reboot the phone to drop root; nothing was flashed");
     }
 

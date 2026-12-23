@@ -2,7 +2,7 @@ S10 GhostLock
 Copyright 2026 S10 GhostLock contributors
 
 This product bundles Shizuku client libraries by RikkaApps, licensed under
-the MIT License, and AndroidX Annotation by the Android Open Source Project,
-licensed under the Apache License, Version 2.0.
+the MIT License. It also packages Miuix, AndroidX / Jetpack Compose, and the
+Kotlin standard library, licensed under the Apache License, Version 2.0.
 
 See THIRD_PARTY_NOTICES.md and LICENSES/ for details.

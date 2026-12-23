@@ -7,6 +7,9 @@
 /s10ghostlock-port/out/
 
 # Release output, local signing keys, and Android tooling
+/s10root/build-payload/
+/s10root/payload-assets/
+/s10root/.kotlin/
 /dist/
 /.signing/
 *.keystore
