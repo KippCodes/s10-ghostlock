@@ -67,11 +67,13 @@ fi
 [ -n "$NDK_CC" ] && [ -x "$NDK_CC" ] || { echo "missing NDK clang (set NDK_ROOT, ANDROID_NDK_HOME, or S10ROOT_NDK)" >&2; exit 1; }
 "$NDK_CC" -O2 -o "$HERE/native/s10su" "$HERE/native/s10su.c"
 "$NDK_CC" -static -O2 -s -o "$HERE/native/s10binmgr" "$HERE/native/s10binmgr.c"
+"$NDK_CC" -shared -fPIC -O2 -s -o "$HERE/native/s10exec.so" "$HERE/native/s10exec.c" -ldl
 
 PAYLOAD_FILES=(
     "$EXPLOIT:s10phys"
     "$HERE/native/s10su:s10su"
     "$HERE/native/s10binmgr:s10binmgr"
+    "$HERE/native/s10exec.so:s10exec.so"
     "$HERE/payload/rootd_setup.sh:rootd_setup.sh"
 )
 for spec in "${PAYLOAD_FILES[@]}"; do

@@ -24,7 +24,20 @@ mkdir -p "$D" || { echo "rootd: mkdir failed"; exit 1; }
 chmod 755 "$D" 2>/dev/null
 $T cp -f "$STAGE/s10su" "$D/s10su" || { echo "rootd: copy s10su failed"; exit 1; }
 $T cp -f "$STAGE/s10binmgr" "$D/s10binmgr" || { echo "rootd: copy s10binmgr failed"; exit 1; }
+$T cp -f "$STAGE/s10exec.so" "$D/s10exec.so" || { echo "rootd: copy s10exec.so failed"; exit 1; }
 chmod 755 "$D/s10su" "$D/s10binmgr" || { echo "rootd: chmod failed"; exit 1; }
+chmod 644 "$D/s10exec.so" || { echo "rootd: chmod s10exec.so failed"; exit 1; }
+
+rm -f "$D/fskey"
+if [ -s "$STAGE/fskey" ]; then
+  FKEY=$($T cat "$STAGE/fskey" 2>/dev/null)
+  case "$FKEY" in
+    ''|*[!0-9]*) echo "rootd: bad fskey" ;;
+    *) printf '%s\n' "$FKEY" > "$D/fskey"; chmod 644 "$D/fskey" ;;
+  esac
+else
+  echo "rootd: no fskey; app-private exec may fail with ENOKEY"
+fi
 
 if [ -f "$D/su.pid" ]; then
   OLD=$($T cat "$D/su.pid" 2>/dev/null)
@@ -82,6 +95,14 @@ $T mount --bind "$ORIG/blkid" "$MHOST" 2>/dev/null
 $T cp -f "$D/s10su" "$DHOST" || { echo "rootd: copy daemon host failed"; exit 1; }
 $T cp -f "$D/s10su" "$CHOST" || { echo "rootd: copy client host failed"; exit 1; }
 chmod 755 "$DHOST" "$CHOST" || { echo "rootd: chmod hosts failed"; exit 1; }
+# Whitelisted DEFEX slot for the shell exec helper. The prelude sends /data
+# binary execs through this path; the helper bind-mounts the target over it
+# in a private mount namespace. Replace any earlier slot bind (including the
+# stock e2fsck bind) so repeated setup runs do not stack mounts.
+while $T grep -q " /system/bin/e2fsck " /proc/mounts; do
+  $T umount -l /system/bin/e2fsck 2>/dev/null || break
+done
+$T mount --bind "$D/s10su" /system/bin/e2fsck || { echo "rootd: bind exec helper failed"; exit 1; }
 printf '#!/system/bin/sh\nexec %s --su "$@"\n' "$CHOST" > /system/bin/su || { echo "rootd: write /system/bin/su failed"; exit 1; }
 chmod 755 /system/bin/su
 

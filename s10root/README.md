@@ -46,29 +46,47 @@ exploit: SELinux blocks `/dev/ashmem`, `perf_event_open`, and tracefs there.
 
 - Tap **Root this phone**.
 - The app stages `assets/payload.zip` and binds `ShellUserService` through
-  Shizuku. The service runs the open-source port as uid 2000, waits for the
-  root helper, then runs `rootd_setup.sh`.
-- `rootd_setup.sh` starts `s10su --daemon` as uid 0 and builds a tmpfs mirror
-  of `/system/bin` with the static helper `s10binmgr`: each stock entry is
-  bind-mounted back onto its own path (symlinks to the backup are killed by
-  DEFEX), the stock `blkid` path is used to run the helper, and two unused
-  stock host names (`/system/bin/fsck.exfat` for the daemon,
-  `/system/bin/mkfs.exfat` for the client) hold the `s10su` binary.
-  `/system/bin/su` and `/system_ext/bin/su` are small shell wrappers that
-  `exec /system/bin/mkfs.exfat --su "$@"`.
+  Shizuku. The service runs as uid 2000, calls the staged
+  `s10su --mkcourier` to create a courier keyring in the shell session
+  keyring (which holds the `fscrypt` keyring) and writes its serial to
+  `fskey`. This must happen outside an app-spawned process because the app
+  seccomp filter kills `keyctl`. The service then runs the open-source port
+  as uid 2000, waits for the root helper, and runs `rootd_setup.sh`.
+- `rootd_setup.sh` copies `fskey` to `/dev/.s10root/fskey`, starts
+  `s10su --daemon` as uid 0, and builds a tmpfs mirror of `/system/bin` with
+  the static helper `s10binmgr`: each stock entry is bind-mounted back onto
+  its own path (symlinks to the backup are killed by DEFEX), the stock
+  `blkid` path is used to run the helper, and two unused stock host names
+  (`/system/bin/fsck.exfat` for the daemon, `/system/bin/mkfs.exfat` for the
+  client) hold the `s10su` binary. `/system/bin/su` and `/system_ext/bin/su`
+  are small shell wrappers that `exec /system/bin/mkfs.exfat --su "$@"`.
+  It copies `s10exec.so` to `/dev/.s10root/s10exec.so`, and binds `s10su`
+  onto the DEFEX-whitelisted `/system/bin/e2fsck` path (replacing any
+  earlier slot bind) for the shell exec helper.
 - App processes run in per-app mount namespaces copied from `zygote`, so
   `s10binmgr --ns` enters the `zygote64` and `zygote` mount namespaces and
   builds the same mirror (tmpfs, binds, `su` wrapper, client) there. Apps that
   were already running before root must be restarted to get the new namespace.
 - The daemon listens on abstract socket `@s10su`, uses `SO_PEERCRED`, and
   forks `/system/bin/sh` as uid 0 in the shell SELinux domain
-  (`toybox_vendor runcon u:r:shell:s0`), so Binder-backed commands work. On
-  start it writes `/dev/.s10root/su.env`, a prelude of functions for
-  DEFEX-protected `/system/bin` script wrappers (`pm`, `am`, `settings`, ...).
-  Interactive shells load it through `ENV`; command (`-c`) shells source it
-  first. When stdin, stdout, and stderr are TTYs, the client relays a private
-  PTY and the daemon gives the shell a controlling TTY, so job control,
-  `/dev/tty`, window size, and Ctrl-C work.
+  (`toybox_vendor runcon u:r:shell:s0`), so Binder-backed commands work.
+  Before each root shell it joins an anonymous session keyring and links the
+  courier serial from `/dev/.s10root/fskey`, giving the root shell the shell
+  session's `fscrypt` keyring so it can open app-private files. The app-side
+  client never calls `keyctl`; it runs under the app seccomp filter.
+- On start the daemon writes `/dev/.s10root/su.env`, a prelude of functions
+  for DEFEX-protected `/system/bin` script wrappers (`pm`, `am`, `settings`,
+  ...). Interactive shells load the prelude through `ENV`; command (`-c`)
+  shells source it first. Each root shell also gets
+  `LD_PRELOAD=/dev/.s10root/s10exec.so`. This shared library intercepts
+  `execve` (and `execv`/`execvp`/`execvpe`) for `/data/*` targets and runs
+  `/system/bin/e2fsck --s10exec <path> [args...]` instead; the helper
+  unshares a private mount namespace, makes mounts private, bind-mounts the
+  target over `/system/bin/e2fsck`, and `execv`s it. Other execs pass
+  through, so piped stdin and redirection-only `exec` behave normally. When
+  stdin, stdout, and stderr are TTYs, the client relays a private PTY and the
+  daemon gives the shell a controlling TTY, so job control, `/dev/tty`,
+  window size, and Ctrl-C work.
 - Auto-allowed: root, shell (2000), the S10 Root app UID, and the Shizuku app
   UID. Other UIDs are checked against `/sdcard/.s10root-su/grants.db`; unknown
   apps open `SuperuserRequestActivity` for Allow/Deny, and the decision is
@@ -97,7 +115,11 @@ No closed exploit binary, Magisk, or KernelSU is bundled or used.
 
 ## Files
 
-- `native/s10su.c`: root manager daemon and `su` client.
+- `native/s10su.c`: root manager daemon and `su` client, plus
+  `--mkcourier` (setup-time keyring courier) and `--s10exec` (private
+  namespace exec helper).
+- `native/s10exec.c`: `LD_PRELOAD` shim that routes `/data/*` execs through
+  `/system/bin/e2fsck --s10exec`.
 - `native/s10binmgr.c`: static `/system/bin` mirror helper (init namespace and
   zygote mount namespaces).
 - `payload/rootd_setup.sh`: stages and starts the daemon, builds the mirror in

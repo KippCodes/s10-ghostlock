@@ -4,6 +4,7 @@
 /s10root/s10root.apk.idsig
 /s10root/native/s10su
 /s10root/native/s10binmgr
+/s10root/native/s10exec.so
 /s10ghostlock-port/out/
 
 # Release output, local signing keys, and Android tooling

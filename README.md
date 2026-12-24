@@ -175,6 +175,8 @@ On the target `SM-G973U1`:
   TTY, job control, and working Ctrl-C. Exit codes pass back to the shell.
 - Root Checker triggers the Allow prompt and passes its root check after you
   tap **Grant**.
+- RFM Radio 0.11.0 (`com.vlad805.fmradio`) passes its root check and runs its
+  native hardware probe from app-private storage.
 - Concurrent `su` calls from one app share one prompt and one decision.
 - **Reboot to remove root** reboots the phone. Root, the daemon, and all
   mounts are gone after reboot.
@@ -189,10 +191,16 @@ guarantee for other devices or long-term stability.
 - After the Allow/Deny prompt closes, Android can return to S10 Root instead
   of the app that asked for root.
 - Samsung DEFEX SafePlace still kills a uid-0 process that directly executes
-  a binary or script outside its path allowlist, such as
-  `/data/local/tmp/script.sh`. Run scripts with `sh <script>`. The root shell
-  prelude defines functions for DEFEX-protected wrapper commands such as
-  `pm`, `am`, and `settings`, so call them by plain name, not absolute path.
+  a binary or script outside its path allowlist, such as running
+  `/data/local/tmp/script.sh` directly. Run scripts with `sh <script>`. The
+  root shell prelude defines functions for DEFEX-protected wrapper commands
+  such as `pm`, `am`, and `settings`, so call them by plain name, not
+  absolute path. Root shells also load `/dev/.s10root/s10exec.so` through
+  `LD_PRELOAD`; it sends `exec` and direct runs of `/data/*` binaries through
+  the whitelisted `/system/bin/e2fsck` path in a private mount namespace.
+- RFM Radio 0.11.0 reports this phone's `rtc6213n-fmtuner` FM driver as
+  unsupported after its root check passes. Its allowlist accepts `iris`,
+  `tavarua`, `rtc6226`, and Samsung `s610` only.
 
 ## Safety and limitations
 

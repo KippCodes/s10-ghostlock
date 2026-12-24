@@ -53,6 +53,7 @@ public final class ShellUserService extends IS10RootShell.Stub {
             "s10phys",
             "s10su",
             "s10binmgr",
+            "s10exec.so",
             "rootd_setup.sh"
     ));
     private static final Set<String> EXECUTABLE_PAYLOAD = Collections.unmodifiableSet(new HashSet<>(Arrays.asList(
@@ -171,6 +172,15 @@ public final class ShellUserService extends IS10RootShell.Stub {
                     + " && /system/bin/chmod 777 /sdcard/.s10root-su /sdcard/.s10root-su/req /sdcard/.s10root-su/resp"
                     + " && { [ -f /sdcard/.s10root-su/grants.db ] || : > /sdcard/.s10root-su/grants.db; }"
                     + " && /system/bin/chmod 666 /sdcard/.s10root-su/grants.db", 15);
+
+            sendOutput(callback, "[*] preparing fscrypt keyring courier");
+            String courierOut = runShellCapture("/data/local/tmp/.s10root-app/s10su --mkcourier"
+                    + " /data/local/tmp/.s10root-app/fskey 2>&1", 15).trim();
+            if (courierOut.matches("[0-9]+")) {
+                sendOutput(callback, "[*] keyring courier: " + firstLine(courierOut));
+            } else {
+                sendOutput(callback, "[!] keyring courier unavailable: " + firstLine(courierOut));
+            }
 
             File stage = new File(STAGE_DIR);
             copyFile(new File(stage, "s10phys"), new File(TMP_DIR, "s10phys"), 0755);

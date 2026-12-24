@@ -11,10 +11,14 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <linux/keyctl.h>
+#include <sched.h>
 #include <sys/file.h>
 #include <sys/ioctl.h>
+#include <sys/mount.h>
 #include <sys/socket.h>
 #include <sys/stat.h>
+#include <sys/syscall.h>
 #include <sys/types.h>
 #include <sys/un.h>
 #include <sys/wait.h>
@@ -123,6 +127,124 @@ static void put_u32(unsigned char *p, uint32_t v) {
 static uint32_t get_u32(const unsigned char *p) {
     return (uint32_t)p[0] | ((uint32_t)p[1] << 8) |
            ((uint32_t)p[2] << 16) | ((uint32_t)p[3] << 24);
+}
+
+static long keyctl5(int op, unsigned long a2, unsigned long a3,
+                    unsigned long a4, unsigned long a5) {
+    return syscall(SYS_keyctl, op, a2, a3, a4, a5);
+}
+
+/* The uid-2000 shell session keyring holds the fscrypt keyring that unlocks
+ * app-private files. Apps run under a seccomp filter that kills keyctl, so
+ * this runs once at setup from a shell process and writes a courier keyring
+ * serial (with open link permissions) for the root daemon to adopt. */
+static uint32_t make_sharing_keyring(void) {
+    long ses = keyctl5(KEYCTL_GET_KEYRING_ID, KEY_SPEC_SESSION_KEYRING, 1, 0, 0);
+    if (ses < 0) return 0;
+    long user = keyctl5(KEYCTL_GET_KEYRING_ID, KEY_SPEC_USER_KEYRING, 0, 0, 0);
+    long uses = keyctl5(KEYCTL_GET_KEYRING_ID, KEY_SPEC_USER_SESSION_KEYRING, 0, 0, 0);
+    long proc = keyctl5(KEYCTL_GET_KEYRING_ID, KEY_SPEC_PROCESS_KEYRING, 0, 0, 0);
+    long rings[4] = { ses, user, uses, proc };
+    long fscrypt = -1;
+    for (size_t i = 0; i < 4; i++) {
+        if (rings[i] < 0) continue;
+        long r = keyctl5(KEYCTL_SEARCH, (unsigned long)rings[i],
+                         (unsigned long)"keyring", (unsigned long)"fscrypt", 0);
+        if (r >= 0) {
+            fscrypt = r;
+            break;
+        }
+    }
+    if (fscrypt < 0) return 0;
+
+    char name[32];
+    snprintf(name, sizeof(name), "s10root_fs_%u", (unsigned)getuid());
+    long courier = keyctl5(KEYCTL_SEARCH, (unsigned long)ses,
+                           (unsigned long)"keyring", (unsigned long)name, 0);
+    if (courier < 0) {
+        courier = syscall(SYS_add_key, "keyring", name, NULL, (size_t)0,
+                          (unsigned long)ses);
+    }
+    if (courier < 0) return 0;
+    long lr = keyctl5(KEYCTL_LINK, (unsigned long)fscrypt,
+                      (unsigned long)courier, 0, 0);
+    if (lr < 0 && errno != EEXIST) return 0;
+    keyctl5(KEYCTL_SETPERM, (unsigned long)courier, 0x3f3f3f19U, 0, 0);
+    return (uint32_t)courier;
+}
+
+static uint32_t read_courier_serial(void) {
+    int fd = open("/dev/.s10root/fskey", O_RDONLY | O_CLOEXEC);
+    if (fd < 0) return 0;
+    char buf[32];
+    ssize_t n = read(fd, buf, sizeof(buf) - 1);
+    close(fd);
+    if (n <= 0) return 0;
+    buf[n] = '\0';
+    char *p = buf;
+    while (*p == ' ' || *p == '\t' || *p == '\n') p++;
+    char *end = NULL;
+    unsigned long v = strtoul(p, &end, 10);
+    if (end == p || v == 0 || v > 0xffffffffUL) return 0;
+    return (uint32_t)v;
+}
+
+static void adopt_keyring(uint32_t serial) {
+    if (serial == 0) return;
+    long ses = keyctl5(KEYCTL_JOIN_SESSION_KEYRING, 0, 0, 0, 0);
+    if (ses < 0) return;
+    keyctl5(KEYCTL_LINK, (unsigned long)(int32_t)serial, (unsigned long)ses, 0, 0);
+}
+
+static int mk_courier_main(int argc, char **argv) {
+    uint32_t serial = make_sharing_keyring();
+    if (serial == 0) {
+        dprintf(STDERR_FILENO, "s10su: no fscrypt keyring found\n");
+        return 1;
+    }
+    const char *out = argc >= 3 ? argv[2] : "/data/local/tmp/.s10root-app/fskey";
+    int fd = open(out, O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC, 0644);
+    if (fd < 0) {
+        dprintf(STDERR_FILENO, "s10su: open %s: %s\n", out, strerror(errno));
+        return 1;
+    }
+    dprintf(fd, "%u\n", serial);
+    close(fd);
+    printf("%u\n", serial);
+    return 0;
+}
+
+/* DEFEX SafePlace kills uid-0 execs outside its path allowlist. Run app
+ * binaries through the whitelisted e2fsck path, bind-mounted over that path
+ * in a private mount namespace. */
+static int exec_helper(int argc, char **argv) {
+    if (argc < 3) {
+        dprintf(STDERR_FILENO, "s10su: --s10exec needs a path\n");
+        return 2;
+    }
+    const char *target = argv[2];
+    struct stat st;
+    if (stat(target, &st) != 0) {
+        dprintf(STDERR_FILENO, "exec: %s: %s\n", target, strerror(errno));
+        return 127;
+    }
+    if (unshare(CLONE_NEWNS) != 0) {
+        dprintf(STDERR_FILENO, "s10su: unshare: %s\n", strerror(errno));
+        return 126;
+    }
+    if (mount(NULL, "/", NULL, MS_REC | MS_PRIVATE, NULL) != 0) {
+        dprintf(STDERR_FILENO, "s10su: make-private: %s\n", strerror(errno));
+        return 126;
+    }
+    const char *slot = "/system/bin/e2fsck";
+    if (mount(target, slot, NULL, MS_BIND, NULL) != 0) {
+        dprintf(STDERR_FILENO, "s10su: bind %s: %s\n", slot, strerror(errno));
+        return 126;
+    }
+    unsetenv("LD_PRELOAD");
+    execv(slot, &argv[2]);
+    dprintf(STDERR_FILENO, "exec: %s: %s\n", target, strerror(errno));
+    return 127;
 }
 
 static long long now_epoch(void) {
@@ -484,6 +606,7 @@ static int run_command(int conn, int fds[PASS_FDS], char **argv, int argc, int u
         setenv("LOGNAME", "root", 1);
         setenv("SHELL", "/system/bin/sh", 1);
         setenv("ENV", PRELUDE_PATH, 1);
+        setenv("LD_PRELOAD", "/dev/.s10root/s10exec.so", 1);
         /* Run root shells in the shell SELinux domain so Binder works. */
         char *rcargv[MAX_ARGS + 6];
         int k = 0;
@@ -544,6 +667,7 @@ static void handle_client(int conn, uid_t peer_uid, uid_t own_uid, uid_t shizuku
         argv[i] = calloc(1, (size_t)len + 1);
         if (!argv[i] || !read_full(conn, argv[i], len)) { ok = 0; break; }
     }
+    if (ok) adopt_keyring(read_courier_serial());
     int status = 1;
     if (ok) status = run_command(conn, fds, argv, (int)argc, use_pty);
     else {
@@ -830,6 +954,12 @@ static int client_main(int argc, char **argv) {
 }
 
 int main(int argc, char **argv) {
+    if (argc >= 2 && strcmp(argv[1], "--s10exec") == 0) {
+        return exec_helper(argc, argv);
+    }
+    if (argc >= 2 && strcmp(argv[1], "--mkcourier") == 0) {
+        return mk_courier_main(argc, argv);
+    }
     if (argc >= 2 && strcmp(argv[1], "--daemon") == 0) {
         daemon_main();
         return 0;
@@ -837,6 +967,8 @@ int main(int argc, char **argv) {
     if (argc >= 2 && strcmp(argv[1], "--su") == 0) {
         return client_main(argc, argv);
     }
-    dprintf(STDERR_FILENO, "usage: s10su --daemon | --su [-c command]\n");
+    dprintf(STDERR_FILENO,
+            "usage: s10su --daemon | --su [-c command] | --mkcourier [file] | "
+            "--s10exec <path> [args...]\n");
     return 2;
 }
