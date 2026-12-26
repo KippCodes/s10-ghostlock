@@ -1,5 +1,10 @@
 # S10 GhostLock
 
+[![Latest release](https://img.shields.io/github/v/release/KippCodes/s10-ghostlock?style=flat-square&label=release)](https://github.com/KippCodes/s10-ghostlock/releases/latest)
+[![Downloads](https://img.shields.io/github/downloads/KippCodes/s10-ghostlock/total?style=flat-square)](https://github.com/KippCodes/s10-ghostlock/releases)
+[![License](https://img.shields.io/github/license/KippCodes/s10-ghostlock?style=flat-square)](LICENSE)
+[![Android 12+](https://img.shields.io/badge/android-12%2B-3ddc84?style=flat-square&logo=android&logoColor=white)](#requirements)
+
 Experimental Temp Root for the Samsung Galaxy S10 (`SM-G973U1`) on one exact
 firmware build. Root lives in memory only; a reboot restores stock. This
 repository contains an Android app and the open-source exploit port it runs.
@@ -133,8 +138,8 @@ For local release builds, set `S10ROOT_KEYSTORE`, `S10ROOT_KEYSTORE_PASSWORD`,
 
 ## Install and use
 
-Download the latest signed APK (`s10root-<version>.apk`) from the
-[Releases page](https://github.com/KippCodes/s10-ghostlock/releases), or
+[**Download the latest APK**](https://github.com/KippCodes/s10-ghostlock/releases/latest)
+from the [Releases page](https://github.com/KippCodes/s10-ghostlock/releases), or
 [build it from source](#build) (`s10root/s10root.apk`). Install it with:
 
 ```bash
