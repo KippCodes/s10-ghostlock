@@ -28,9 +28,11 @@ It leaked the file and page, repaired the hijacked file, wrote
 `/sdcard/root_ok` (`ROOT_HELPER`, `uid=0(root)`, `Permissive`, `READY`), and
 the helper executed `/sdcard/cmd.sh` as root with output in `/sdcard/cmd.out`.
 
-Not yet verified: real deep suspend, many repeated runs and reboots, and
-long-term stability. Do not treat this port as a stable daily-driver root
-solution.
+Repeated runs are unreliable: the fire step misses at random, and a miss
+either reboots the phone or parks in "fire missed; parking". On battery with
+the helper sysctls restored (see Reliability notes), repeated deep
+suspend/resume cycles ran without a panic or reboot. Long-term stability is
+not verified. Do not treat this port as a stable daily-driver root solution.
 
 ## What it does
 

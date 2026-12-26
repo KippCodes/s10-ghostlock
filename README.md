@@ -188,19 +188,22 @@ On the target `SM-G973U1`:
 - v1.2.0: the Allow/Deny prompt opens in its own task. After **Grant** or
   **Deny**, Android returns to the app that asked for root, not to S10 Root
   (tested with Root Checker Pro, including after a fresh boot).
-- v1.2.0: repeated reboots (the **Reboot to remove root** button and normal
-  reboots, including reboots after a missed exploit run) always came back
-  clean: SELinux enforcing, no `su`, no daemon, and no mounts.
+- v1.2.0: reboots (the **Reboot to remove root** button, a normal `adb
+  reboot`, and reboots after a missed exploit run) came back clean each time
+  they were checked: SELinux enforcing, no `su`, no daemon, and no mounts.
 - v1.2.0 deep sleep: with root active, on battery, screen off, and the
   exploit's helper sysctls restored (see [Known issues](#known-issues)), the
-  phone completed repeated deep suspend/resume cycles
-  (`/sys/power/suspend_stats/success` increased, `PM: suspend entry (deep)`
-  and `PM: suspend exit` in dmesg) with no kernel panic and no reboot. After
-  resume, the daemon was alive and `su` returned `uid=0(root)`.
+  phone completed 91 deep suspend/resume cycles in about 3 minutes with no
+  kernel panic and no reboot (`/sys/power/suspend_stats/success=91`,
+  `suspend_stats.fail=33` in total, including the earlier freeze aborts and
+  Wi-Fi wakeup aborts; `PM: suspend entry (deep)` and `PM: suspend exit` in
+  dmesg). The cycles were short (about 0.5 s asleep) because Wi-Fi and modem
+  PCIe wake IRQs fired about once per second. After resume, the daemon was
+  alive and `su` returned `uid=0(root)`.
 - v1.2.0 root attempts: 2 of 9 attempts succeeded, each on the first attempt
   of a fresh boot. 5 missed and rebooted the phone; 2 missed without a reboot
-  and parked the exploit until the app timed out. After each reboot, retrying
-  worked.
+  and parked the exploit until the app timed out. A miss could repeat on the
+  next boot; a later fresh-boot attempt worked.
 
 These results come from one device and one firmware build. They are not a
 guarantee for other devices or long-term stability.
