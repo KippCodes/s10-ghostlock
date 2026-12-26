@@ -92,7 +92,7 @@ class SuperuserRequestActivity : ComponentActivity() {
         val u = intent?.getIntExtra("uid", -1) ?: -1
         val p = intent?.getStringExtra("pkg")
         if (n == null || !NONCE_PATTERN.matcher(n).matches() || u < 0) {
-            finish()
+            finishAndRemoveTask()
             return
         }
         nonce = n
@@ -294,7 +294,7 @@ class SuperuserRequestActivity : ComponentActivity() {
         if (!decided) {
             decide("DENY")
         } else {
-            finish()
+            finishAndRemoveTask()
         }
     }
 
@@ -306,7 +306,9 @@ class SuperuserRequestActivity : ComponentActivity() {
         if (!ok) {
             Toast.makeText(this, R.string.superuser_request_failed, Toast.LENGTH_SHORT).show()
         }
-        finish()
+        // The prompt runs in its own task over the requesting app. Removing
+        // the task returns the user to that app instead of S10 Root.
+        finishAndRemoveTask()
     }
 
     private fun writeResponse(response: String): Boolean {

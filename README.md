@@ -28,9 +28,12 @@ repository contains an Android app and the open-source exploit port it runs.
   `SP1A.210812.016.G973U1UEU9IXE1`, kernel
   `4.14.190-25741239-abG973U1UEU9IXE1`.
 - Experimental. It builds, and the one-tap root flow works on the target
-  device.
+  device (v1.2.0).
 - Other models, builds, and kernels are not supported.
-- Deep suspend and long-run stability are still under test. See
+- Deep suspend, repeated reboots, and the Allow/Deny prompt return were tested
+  on the target device for v1.2.0 (see [Tested behavior](#tested-behavior)).
+  Root attempts can still miss at random and reboot the phone, and long-run
+  stability is not verified. See
   [`s10ghostlock-port/README.md`](s10ghostlock-port/README.md) and
   [Safety and limitations](#safety-and-limitations).
 
@@ -182,14 +185,43 @@ On the target `SM-G973U1`:
   mounts are gone after reboot.
 - Java `Runtime.exec("su")` from an app process returns `uid=0(root)` after the
   zygote namespace mirror is built.
+- v1.2.0: the Allow/Deny prompt opens in its own task. After **Grant** or
+  **Deny**, Android returns to the app that asked for root, not to S10 Root
+  (tested with Root Checker Pro, including after a fresh boot).
+- v1.2.0: repeated reboots (the **Reboot to remove root** button and normal
+  reboots, including reboots after a missed exploit run) always came back
+  clean: SELinux enforcing, no `su`, no daemon, and no mounts.
+- v1.2.0 deep sleep: with root active, on battery, screen off, and the
+  exploit's helper sysctls restored (see [Known issues](#known-issues)), the
+  phone completed repeated deep suspend/resume cycles
+  (`/sys/power/suspend_stats/success` increased, `PM: suspend entry (deep)`
+  and `PM: suspend exit` in dmesg) with no kernel panic and no reboot. After
+  resume, the daemon was alive and `su` returned `uid=0(root)`.
+- v1.2.0 root attempts: 2 of 9 attempts succeeded, each on the first attempt
+  of a fresh boot. 5 missed and rebooted the phone; 2 missed without a reboot
+  and parked the exploit until the app timed out. After each reboot, retrying
+  worked.
 
 These results come from one device and one firmware build. They are not a
 guarantee for other devices or long-term stability.
 
 ## Known issues
 
-- After the Allow/Deny prompt closes, Android can return to S10 Root instead
-  of the app that asked for root.
+- Root attempts are unreliable: the exploit fire step can miss at random. A
+  miss either reboots the phone or parks the exploit until the app times out
+  ("root helper did not come up"). Reboot the phone and run **Root this
+  phone** again.
+- While root is active, the exploit points `/proc/sys/kernel/modprobe` and
+  `/proc/sys/kernel/core_pattern` at `/data/local/tmp/m.sh`, a helper script
+  that never exits. A module autoload can then block the calling thread (seen
+  in SystemServer) and deep suspend aborts with "tasks refusing to freeze".
+  To test deep sleep with root active, restore the sysctls as root (for
+  example, `echo /sbin/modprobe > /proc/sys/kernel/modprobe` and `echo core >
+  /proc/sys/kernel/core_pattern`), kill leftover `m.sh` processes, and turn
+  the screen off. A reboot resets all of this.
+- Right after a fresh-boot root flow, S10 Root can show **Ready to start**
+  while root is active, because the app process started before the su mirror
+  existed. Close and reopen S10 Root to refresh the status.
 - Samsung DEFEX SafePlace still kills a uid-0 process that directly executes
   a binary or script outside its path allowlist, such as running
   `/data/local/tmp/script.sh` directly. Run scripts with `sh <script>`. The
@@ -209,7 +241,8 @@ guarantee for other devices or long-term stability.
 - Nothing is flashed and the bootloader stays locked, but a kernel bug can
   still cause data loss or a boot loop. Back up important data.
 - Do not use this as a daily-driver root solution while testing is incomplete.
-- Deep suspend and repeated root/reboot cycles are not fully verified yet.
+- Root attempts can reboot the phone at random, and deep suspend with root
+  active needs the manual steps in [Known issues](#known-issues).
 - The app and exploit need Shizuku in shell mode. They cannot run from the
   normal app domain on this firmware.
 - SELinux is set permissive while root is active. Reboot to restore enforcing

@@ -96,9 +96,14 @@ exploit: SELinux blocks `/dev/ashmem`, `perf_event_open`, and tracefs there.
   the prompt with
   `toybox_vendor runcon u:r:shell:s0 cmd activity start-activity`, because it
   runs in the kernel SELinux domain, where `cmd activity` is not reachable
-  directly.
+  directly. `SuperuserRequestActivity` declares its own task affinity
+  (`com.beyond1q.s10root.prompt`) and closes with `finishAndRemoveTask()`
+  after Grant or Deny, so Android returns to the app that asked for root
+  instead of S10 Root.
 - `ShellUserService` verifies `/system_ext/bin/su -c id` (uid 0, shell
   context), reports SELinux/bootloader state, and the app shows `Root active`.
+  After a fresh-boot root flow, reopen the app so its process picks up the new
+  su mirror; until then its own status check can report idle.
 - The app checks root with `/system_ext/bin/su -c id` from the
   app process, runs root shell commands, lists grant rows from `grants.db`, and
   rewrites the file on **Revoke**.
@@ -132,7 +137,9 @@ No closed exploit binary, Magisk, or KernelSU is bundled or used.
 - `java/com/beyond1q/s10root/ShellUserService.java`: Shizuku shell payload
   runner.
 - `java/com/beyond1q/s10root/SuperuserRequestActivity.kt`: Compose/Miuix
-  Allow/Deny prompt; `android:exported="true"` so the daemon can launch it.
+  Allow/Deny prompt in its own task (`com.beyond1q.s10root.prompt`);
+  `finishAndRemoveTask()` after Grant or Deny returns to the requesting app;
+  `android:exported="true"` so the daemon can launch it.
 
 ## Build
 

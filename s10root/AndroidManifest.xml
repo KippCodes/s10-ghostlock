@@ -46,6 +46,7 @@
             android:excludeFromRecents="true"
             android:exported="true"
             android:screenOrientation="portrait"
+            android:taskAffinity="com.beyond1q.s10root.prompt"
             android:theme="@style/Theme.S10Root.Dialog"
             android:windowSoftInputMode="adjustResize" />
     </application>

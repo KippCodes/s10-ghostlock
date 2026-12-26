@@ -117,9 +117,13 @@ Verified after the fix:
 
 Still open:
 
-- Real deep suspend. With USB connected, active wakeup sources and wake locks
-  stop suspend before freezing. To test, unplug the phone, turn the screen off,
-  and check that it does not reboot.
+- Real deep suspend and long-run stability. With USB connected, active wakeup
+  sources stop suspend before freezing. On battery, screen off, after
+  restoring `modprobe_path`/`core_pattern` and stopping the leftover `m.sh`
+  helper loops, the phone completed repeated deep suspend/resume cycles
+  without a panic or reboot. Left as-is, the never-exiting helper script
+  blocks module autoloads and suspend aborts with "tasks refusing to
+  freeze".
 
 ## Safety and test rules
 
