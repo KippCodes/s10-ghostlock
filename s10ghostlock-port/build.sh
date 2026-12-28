@@ -21,6 +21,7 @@ LDFLAGS=(
 
 SRCS=(
   "$HERE/src/main.c"
+  "$HERE/src/target.c"
   "$HERE/src/slide.c"
   "$HERE/src/ashmem_probe.c"
   "$HERE/src/ashmem.c"

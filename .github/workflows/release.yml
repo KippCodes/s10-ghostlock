@@ -124,7 +124,7 @@ jobs:
 
           - APK: s10root-${VERSION_NAME}.apk
           - Package: com.beyond1q.s10root
-          - Target: SM-G973U1, build SP1A.210812.016.G973U1UEU9IXE1
+          - Targets: SM-G973U1 build SP1A.210812.016.G973U1UEU9IXE1; SM-G970U build SP1A.210812.016.G970USQU9IXE2
           - Requires Android 12+, Shizuku in shell mode, and All files access
 
           **Experimental software.** A wrong build or bad offset can crash or reboot the phone. Nothing is flashed; a reboot restores stock.

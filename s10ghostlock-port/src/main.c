@@ -1,6 +1,7 @@
 #define _GNU_SOURCE
 #include "util.h"
 #include "koffsets.h"
+#include "target.h"
 
 #include <signal.h>
 #include <sys/prctl.h>
@@ -13,14 +14,6 @@
 
 int get_slide_from_tracefs(uint64_t *slide_out, int *ok_out);
 int do_ashmem_open_probe(void);
-int run_port(int argc, char **argv);
-
-static int is_target_kernel(void) {
-    char buf[512] = {0};
-    int n = read_file("/proc/version", buf, sizeof(buf) - 1);
-    if (n < 0) return 0;
-    return strstr(buf, S10_KERNEL_RELEASE) != NULL;
-}
 
 static void usage(const char *argv0) {
     fprintf(stderr,
@@ -34,6 +27,26 @@ static void usage(const char *argv0) {
         "       %s --probe-page-candidate\n"
         "       %s --helper-only\n",
         argv0, argv0, argv0, argv0, argv0, argv0, argv0, argv0, argv0);
+}
+
+static const s10_target_t *select_target_or_die(void) {
+    const s10_target_t *t = s10_select_target();
+    if (!t) {
+        fprintf(stderr, "[-] unsupported kernel (expected %s or %s)\n",
+                S10_KERNEL_RELEASE, S10E_KERNEL_RELEASE);
+    }
+    return t;
+}
+
+static const s10_target_t *select_s10_only_or_die(const char *what) {
+    const s10_target_t *t = select_target_or_die();
+    if (!t) return NULL;
+    if (strcmp(t->build, S10_BUILD) != 0) {
+        fprintf(stderr, "[-] %s is a legacy %s probe and is not ported to %s\n",
+                what, S10_BUILD, t->build);
+        return NULL;
+    }
+    return t;
 }
 
 static void root_helper_loop(void) {
@@ -75,8 +88,14 @@ int main(int argc, char **argv) {
     setvbuf(stderr, NULL, _IONBF, 0);
 
     if (argc == 2 && strcmp(argv[1], "--check") == 0) {
-        printf("model_target=%s\nbuild_target=%s\nkernel_target=%s\n", S10_MODEL, S10_BUILD, S10_KERNEL_RELEASE);
-        printf("kernel_match=%s\n", is_target_kernel() ? "yes" : "no");
+        const s10_target_t *t = s10_select_target();
+        printf("supported=%s:%s,%s:%s\n",
+               S10_MODEL, S10_BUILD, S10E_MODEL, S10E_BUILD);
+        printf("model_target=%s\nbuild_target=%s\nkernel_target=%s\n",
+               t ? t->model : "unsupported",
+               t ? t->build : "unsupported",
+               t ? t->kernel_release : "unsupported");
+        printf("kernel_match=%s\n", t ? "yes" : "no");
         printf("uid=%ld euid=%ld pid=%ld\n", (long)getuid(), (long)geteuid(), (long)getpid());
         return 0;
     }
@@ -88,12 +107,14 @@ int main(int argc, char **argv) {
     }
 
     if (argc == 2 && strcmp(argv[1], "--probe-slide") == 0) {
+        const s10_target_t *t = s10_select_target();
+        uint64_t base = t ? t->link_text_base : LINK_STEXT;
         uint64_t slide = 0;
         int ok=0; int r = get_slide_from_tracefs(&slide, &ok);
         if (r == 0 && ok) {
             printf("slide=0x%llx runtime_text=0x%llx\n",
                    (unsigned long long)slide,
-                   (unsigned long long)(LINK_STEXT + slide));
+                   (unsigned long long)(base + slide));
             return 0;
         }
         printf("slide_probe=failed\n");
@@ -105,6 +126,7 @@ int main(int argc, char **argv) {
     }
 
     if (argc == 2 && strcmp(argv[1], "--probe-cfg-rw") == 0) {
+        if (!select_target_or_die()) return 2;
         /* Offline encode probe: needs slide for address formatting only. */
         uint64_t slide = 0; int ok = 0;
         if (get_slide_from_tracefs(&slide, &ok) != 0 || !ok) {
@@ -116,6 +138,7 @@ int main(int argc, char **argv) {
     }
 
     if (argc == 2 && strcmp(argv[1], "--probe-cfg-live") == 0) {
+        if (!select_target_or_die()) return 2;
         uint64_t slide = 0; int ok = 0;
         if (get_slide_from_tracefs(&slide, &ok) != 0 || !ok) {
             fprintf(stderr, "slide unavailable\n");
@@ -126,6 +149,7 @@ int main(int argc, char **argv) {
     }
 
     if (argc == 2 && strcmp(argv[1], "--probe-perf") == 0) {
+        if (!select_target_or_die()) return 2;
         uint64_t slide = 0; int ok = 0;
         if (get_slide_from_tracefs(&slide, &ok) != 0 || !ok) {
             fprintf(stderr, "slide unavailable\n");
@@ -136,6 +160,7 @@ int main(int argc, char **argv) {
     }
 
     if (argc == 2 && strcmp(argv[1], "--probe-page-candidate") == 0) {
+        if (!select_target_or_die()) return 2;
         uint64_t slide = 0; int ok = 0;
         if (get_slide_from_tracefs(&slide, &ok) != 0 || !ok) {
             fprintf(stderr, "slide unavailable\n");
@@ -146,6 +171,7 @@ int main(int argc, char **argv) {
     }
 
     if (argc == 2 && strcmp(argv[1], "--probe-phy-candidate") == 0) {
+        if (!select_target_or_die()) return 2;
         uint64_t slide = 0; int ok = 0;
         if (get_slide_from_tracefs(&slide, &ok) != 0 || !ok) {
             fprintf(stderr, "slide unavailable\n");
@@ -156,6 +182,7 @@ int main(int argc, char **argv) {
     }
 
     if (argc == 2 && strcmp(argv[1], "--probe-perf-dump") == 0) {
+        if (!select_target_or_die()) return 2;
         uint64_t slide = 0; int ok = 0;
         if (get_slide_from_tracefs(&slide, &ok) != 0 || !ok) {
             fprintf(stderr, "slide unavailable\n");
@@ -166,6 +193,7 @@ int main(int argc, char **argv) {
     }
 
     if (argc == 2 && strcmp(argv[1], "--probe-s10-candidate-validate") == 0) {
+        if (!select_target_or_die()) return 2;
         uint64_t slide = 0; int ok = 0;
         if (get_slide_from_tracefs(&slide, &ok) != 0 || !ok) {
             fprintf(stderr, "slide unavailable\n");
@@ -176,6 +204,7 @@ int main(int argc, char **argv) {
     }
 
     if (argc == 2 && strcmp(argv[1], "--stage2-groom-setup-s10") == 0) {
+        if (!select_s10_only_or_die("groom-setup")) return 2;
         uint64_t slide = 0; int ok = 0;
         if (get_slide_from_tracefs(&slide, &ok) != 0 || !ok) { fprintf(stderr,"slide unavailable\n"); return 1; }
         extern int run_stage2_groom_setup_probe_s10(uint64_t slide);
@@ -183,12 +212,14 @@ int main(int argc, char **argv) {
     }
 
     if (argc >= 2 && strcmp(argv[1], "--stage2-slowf-prep-s10") == 0) {
+        if (!select_s10_only_or_die("slowf-prep")) return 2;
         int armed = (argc >= 3 && strcmp(argv[2], "--i-accept-reboot-risk") == 0);
         extern int run_s10_slowf_trigger_prep(int armed);
         return run_s10_slowf_trigger_prep(armed);
     }
 
     if (argc >= 2 && strcmp(argv[1], "--stage2-page-prep-s10") == 0) {
+        if (!select_s10_only_or_die("page-prep")) return 2;
         uint64_t slide = 0; int ok = 0;
         int armed = (argc >= 3 && strcmp(argv[2], "--i-accept-reboot-risk") == 0);
         if (get_slide_from_tracefs(&slide, &ok) != 0 || !ok) { fprintf(stderr,"slide unavailable\n"); return 1; }
@@ -199,6 +230,7 @@ int main(int argc, char **argv) {
     }
 
     if (argc >= 2 && strcmp(argv[1], "--stage2-groom-scan-s10") == 0) {
+        if (!select_s10_only_or_die("groom-scan")) return 2;
         uint64_t slide = 0; int ok = 0;
         int armed = (argc >= 3 && strcmp(argv[2], "--i-accept-reboot-risk") == 0);
         if (get_slide_from_tracefs(&slide, &ok) != 0 || !ok) { fprintf(stderr,"slide unavailable\n"); return 1; }
@@ -207,6 +239,7 @@ int main(int argc, char **argv) {
     }
 
     if (argc == 2 && strcmp(argv[1], "--stage2-groom-probe-s10") == 0) {
+        if (!select_s10_only_or_die("groom-probe")) return 2;
         uint64_t slide = 0; int ok = 0;
         if (get_slide_from_tracefs(&slide, &ok) != 0 || !ok) { fprintf(stderr,"slide unavailable\n"); return 1; }
         extern int run_stage2_groom_probe_s10(uint64_t slide);
@@ -214,6 +247,7 @@ int main(int argc, char **argv) {
     }
 
     if (argc == 2 && strcmp(argv[1], "--stage2-rw-proof-s10") == 0) {
+        if (!select_s10_only_or_die("rw-proof")) return 2;
         uint64_t slide = 0; int ok = 0;
         if (get_slide_from_tracefs(&slide, &ok) != 0 || !ok) { fprintf(stderr,"slide unavailable\n"); return 1; }
         extern int run_stage2_rw_proof_s10(uint64_t slide);
@@ -221,11 +255,13 @@ int main(int argc, char **argv) {
     }
 
     if (argc >= 4 && strcmp(argv[1], "phy") == 0 && strcmp(argv[3], "sx") == 0) {
-        /* Native S10 phy route (open source port of the futex/ashmem chain). */
+        /* Native phy route for the exact S10 or S10e build. */
+        const s10_target_t *tgt = select_target_or_die();
+        if (!tgt) return 2;
         uint64_t slide=0; int ok=0;
         if(get_slide_from_tracefs(&slide,&ok)!=0 || !ok){ fprintf(stderr,"[-] slide probe failed\n"); return 2; }
-        extern int run_s10_phy(uint64_t slide);
-        return run_s10_phy(slide);
+        extern int run_s10_phy(uint64_t slide, const s10_target_t *tgt);
+        return run_s10_phy(slide, tgt);
     }
 
     usage(argv[0]);

@@ -5,9 +5,10 @@
 [![License](https://img.shields.io/github/license/KippCodes/s10-ghostlock?style=flat-square)](LICENSE)
 [![Android 12+](https://img.shields.io/badge/android-12%2B-3ddc84?style=flat-square&logo=android&logoColor=white)](#requirements)
 
-Experimental Temp Root for the Samsung Galaxy S10 (`SM-G973U1`) on one exact
-firmware build. Root lives in memory only; a reboot restores stock. This
-repository contains an Android app and the open-source exploit port it runs.
+Experimental Temp Root for the Samsung Galaxy S10 (`SM-G973U1`) and Galaxy
+S10e (`SM-G970U`) on two exact firmware builds. Root lives in memory only; a
+reboot restores stock. This repository contains an Android app and the
+open-source exploit port it runs.
 
 > **Warning:** This is security research software. A kernel exploit can crash
 > or reboot your phone. Use it only on the exact model and build below, and
@@ -29,11 +30,16 @@ repository contains an Android app and the open-source exploit port it runs.
 
 ## Status
 
-- Target: `SM-G973U1` (`beyond1qlteue`), build
-  `SP1A.210812.016.G973U1UEU9IXE1`, kernel
-  `4.14.190-25741239-abG973U1UEU9IXE1`.
-- Experimental. It builds, and the one-tap root flow works on the target
-  device (v1.2.0).
+- Targets:
+  - `SM-G973U1` (`beyond1qlteue`), build
+    `SP1A.210812.016.G973U1UEU9IXE1`, kernel
+    `4.14.190-25741239-abG973U1UEU9IXE1`
+  - `SM-G970U` (`beyond0qlte`), build
+    `SP1A.210812.016.G970USQU9IXE2`, kernel
+    `4.14.190-25741239-abG970USQU9IXE2`
+- Experimental. It builds, and the one-tap root flow works on the `SM-G973U1`
+  target (v1.2.0). `SM-G970U` support is built from stock-firmware offsets and
+  is not tested on a phone yet.
 - Other models, builds, and kernels are not supported.
 - Deep suspend, repeated reboots, and the Allow/Deny prompt return were tested
   on the target device for v1.2.0 (see [Tested behavior](#tested-behavior)).
@@ -82,7 +88,9 @@ No closed exploit binary, Magisk, or KernelSU is used.
 
 - Samsung Galaxy S10 `SM-G973U1` with build
   `SP1A.210812.016.G973U1UEU9IXE1` and kernel
-  `4.14.190-25741239-abG973U1UEU9IXE1`
+  `4.14.190-25741239-abG973U1UEU9IXE1`, or Samsung Galaxy S10e `SM-G970U`
+  with build `SP1A.210812.016.G970USQU9IXE2` and kernel
+  `4.14.190-25741239-abG970USQU9IXE2`
 - Android 12 or newer
 - [Shizuku](https://shizuku.rikka.app/) installed and started in shell mode
   from **Wireless debugging**
@@ -174,7 +182,7 @@ Apps that were already running before root may need a restart to see `su`.
 
 ## Tested behavior
 
-On the target `SM-G973U1`:
+On the target `SM-G973U1` (no S10e phone test yet):
 
 - One-tap root from a clean boot completes and starts the built-in daemon.
 - Root shell commands run as `uid=0(root)` in the shell SELinux domain, so
