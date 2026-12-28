@@ -4,6 +4,7 @@
 [![Downloads](https://img.shields.io/github/downloads/KippCodes/s10-ghostlock/total?style=flat-square)](https://github.com/KippCodes/s10-ghostlock/releases)
 [![License](https://img.shields.io/github/license/KippCodes/s10-ghostlock?style=flat-square)](LICENSE)
 [![Android 12+](https://img.shields.io/badge/android-12%2B-3ddc84?style=flat-square&logo=android&logoColor=white)](#requirements)
+[![Discord](https://img.shields.io/badge/Discord-join-5865F2?style=flat-square&logo=discord&logoColor=white)](https://discord.gg/YgpPRYHmFy)
 
 Experimental Temp Root for the Samsung Galaxy S10 (`SM-G973U1`) on one exact
 firmware build. Root lives in memory only; a reboot restores stock. This
@@ -260,6 +261,10 @@ guarantee for other devices or long-term stability.
   0666. Any app with All files access can edit `grants.db` and grant itself
   root, so the Allow/Deny prompt is not a security boundary against those
   apps.
+
+## Community
+
+Join the [Discord server](https://discord.gg/YgpPRYHmFy) for help and updates.
 
 ## License
 
