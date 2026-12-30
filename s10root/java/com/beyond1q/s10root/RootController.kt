@@ -53,9 +53,11 @@ class RootController(private val context: Context) {
             "/vendor/bin/toybox_vendor runcon u:r:shell:s0 " +
                 "/system/bin/setprop sys.powerctl reboot"
         private const val SHIZUKU_PACKAGE = "moe.shizuku.privileged.api"
-        private const val TARGET_MODEL = "SM-G973U1"
-        private const val TARGET_BUILD = "G973U1UEU9IXE1"
-        private const val TARGET_KERNEL = "4.14.190-25741239-abG973U1UEU9IXE1"
+        private data class Target(val model: String, val build: String, val kernel: String)
+        private val SUPPORTED_TARGETS = listOf(
+            Target("SM-G973U1", "G973U1UEU9IXE1", "4.14.190-25741239-abG973U1UEU9IXE1"),
+            Target("SM-G970U", "G970USQU9IXE2", "4.14.190-25741239-abG970USQU9IXE2"),
+        )
         private const val MAX_LOG_LINES = 4000
         private val GRANTS_FILE = File("$STORE_DIR/grants.db")
     }
@@ -644,20 +646,23 @@ class RootController(private val context: Context) {
     }
 
     fun targetVerified(): Boolean? {
-        if (TARGET_MODEL != Build.MODEL) return false
         val display = Build.DISPLAY
-        if (display == null || !display.contains(TARGET_BUILD)) return false
+        val target = SUPPORTED_TARGETS.firstOrNull {
+            it.model == Build.MODEL && display != null && display.contains(it.build)
+        } ?: return false
         val kernel = kernelRelease
         if (kernel == "unknown") return null
-        return TARGET_KERNEL == kernel
+        return target.kernel == kernel
     }
 
     fun targetMismatch(): String? {
-        if (TARGET_MODEL != Build.MODEL) return "Unsupported model: ${Build.MODEL}"
+        val modelTargets = SUPPORTED_TARGETS.filter { it.model == Build.MODEL }
+        if (modelTargets.isEmpty()) return "Unsupported model: ${Build.MODEL}"
         val display = Build.DISPLAY
-        if (display == null || !display.contains(TARGET_BUILD)) return "Unsupported build: $display"
+        val target = modelTargets.firstOrNull { display != null && display.contains(it.build) }
+            ?: return "Unsupported build: $display"
         val kernel = kernelRelease
-        if (kernel != "unknown" && kernel != TARGET_KERNEL) return "Unsupported kernel: $kernel"
+        if (kernel != "unknown" && kernel != target.kernel) return "Unsupported kernel: $kernel"
         return null
     }
 

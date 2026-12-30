@@ -16,7 +16,9 @@
  *   A3 = 0xffffff8008058a6c  (A0 - 0x7d940)
  *
  * On-device validation (SM-G973U1, current boot): samples contain A0+slide
- * and A2+slide for slide=0x48000.
+ * and A2+slide for slide=0x48000. A0, A1, and A2 have the same link-time
+ * addresses and instructions in both the S10 and S10e kernels. A3 is below
+ * _text in both kernels and is ignored by the matcher.
  */
 
 static const uint64_t ANCHORS[] = {

@@ -44,9 +44,10 @@ public final class ShellUserService extends IS10RootShell.Stub {
 
     static final String MSG_SHIZUKU_HANDOFF = "[*] handing off to root Shizuku";
 
-    private static final String TARGET_MODEL = "SM-G973U1";
-    private static final String TARGET_BUILD = "G973U1UEU9IXE1";
-    private static final String TARGET_KERNEL = "4.14.190-25741239-abG973U1UEU9IXE1";
+    private static final String[][] SUPPORTED_TARGETS = {
+            {"SM-G973U1", "G973U1UEU9IXE1", "4.14.190-25741239-abG973U1UEU9IXE1"},
+            {"SM-G970U", "G970USQU9IXE2", "4.14.190-25741239-abG970USQU9IXE2"},
+    };
 
     private static final String PAYLOAD_MANIFEST = "manifest.txt";
     private static final List<String> REQUIRED_PAYLOAD = Collections.unmodifiableList(Arrays.asList(
@@ -254,14 +255,25 @@ public final class ShellUserService extends IS10RootShell.Stub {
         String kernel = uts.release.trim();
         sendOutput(callback, "[*] target " + model + " / " + display);
         sendOutput(callback, "[*] kernel " + kernel);
-        if (!TARGET_MODEL.equals(model)) {
-            throw new IOException("unsupported model '" + model + "' (expected " + TARGET_MODEL + ")");
+        String expectedKernel = null;
+        for (String[] target : SUPPORTED_TARGETS) {
+            if (target[0].equals(model) && display.contains(target[1])) {
+                expectedKernel = target[2];
+                break;
+            }
         }
-        if (!display.contains(TARGET_BUILD)) {
-            throw new IOException("unsupported build '" + display + "' (expected " + TARGET_BUILD + ")");
+        if (expectedKernel == null) {
+            boolean modelKnown = false;
+            for (String[] target : SUPPORTED_TARGETS) {
+                if (target[0].equals(model)) { modelKnown = true; break; }
+            }
+            if (!modelKnown) {
+                throw new IOException("unsupported model '" + model + "' (expected SM-G973U1 or SM-G970U)");
+            }
+            throw new IOException("unsupported build '" + display + "' (expected G973U1UEU9IXE1 or G970USQU9IXE2)");
         }
-        if (!TARGET_KERNEL.equals(kernel)) {
-            throw new IOException("unsupported kernel '" + kernel + "' (expected " + TARGET_KERNEL + ")");
+        if (!expectedKernel.equals(kernel)) {
+            throw new IOException("unsupported kernel '" + kernel + "' (expected " + expectedKernel + ")");
         }
     }
 

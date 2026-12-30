@@ -1,8 +1,9 @@
 # S10 Root
 
-Android app for Temp Root on the Samsung Galaxy S10 (`SM-G973U1`). It runs
-the open-source exploit in `../s10ghostlock-port` through Shizuku and starts
-its own root daemon (`s10su`).
+Android app for Temp Root on the Samsung Galaxy S10 (`SM-G973U1`) and Galaxy
+S10e (`SM-G970U`) on the exact builds listed in the [root README](../README.md).
+It runs the open-source exploit in `../s10ghostlock-port` through Shizuku and
+starts its own root daemon (`s10su`).
 
 Nothing is flashed. The bootloader stays locked. A reboot restores stock.
 
