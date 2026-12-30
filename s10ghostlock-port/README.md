@@ -32,11 +32,17 @@ panic. It leaked the file and page, repaired the hijacked file, wrote
 `/sdcard/root_ok` (`ROOT_HELPER`, `uid=0(root)`, `Permissive`, `READY`), and
 the helper executed `/sdcard/cmd.sh` as root with output in `/sdcard/cmd.out`.
 
-The S10e target is **not tested on a phone yet**. Its symbols and perf windows
-were extracted from the stock `G970USQU9IXE2` boot image. The S10e kernel
-config differs from S10 only in device drivers, so the task struct layout and
-KASLR anchors are shared; the symbol table and `rb_insert_color` perf window
-differ.
+The S10e target was tested on a phone by jedederrick-hash on GitHub issue #1
+with the `s10e-test-1` build (`SM-G970U`, `G970USQU9IXE2`): temporary root
+worked on the first try with uid 0, SELinux permissive, bootloader locked,
+Knox 0, verified boot green, and vbmeta unchanged. This is a tester report;
+the maintainer has not tested an S10e. Pressing Root again while a root
+session was active rebooted the phone; the app warns about this and a fix
+will come in the next update. Deep suspend and long-run stability were not
+tested on the S10e. Its symbols and perf windows were extracted from the
+stock `G970USQU9IXE2` boot image. The S10e kernel config differs from S10
+only in device drivers, so the task struct layout and KASLR anchors are
+shared; the symbol table and `rb_insert_color` perf window differ.
 
 Repeated runs are unreliable: the fire step misses at random, and a miss
 either reboots the phone or parks in "fire missed; parking". On battery with

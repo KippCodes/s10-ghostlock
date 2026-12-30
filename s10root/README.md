@@ -7,6 +7,14 @@ starts its own root daemon (`s10su`).
 
 Nothing is flashed. The bootloader stays locked. A reboot restores stock.
 
+> **S10e warning:** Do not press **Root this phone** again while root is
+> already active. On the S10e this can reboot the phone. This will be fixed in
+> the next update.
+
+The Home screen shows a warning card on `SM-G970U`, and the root confirmation
+dialog repeats the warning. The `SM-G970U` test result is tester reported; see
+the [root README](../README.md#tested-behavior).
+
 For screenshots, target requirements, All files access setup, toolchain
 settings, test results, and known issues, see the [root README](../README.md).
 
@@ -25,7 +33,8 @@ The floating navigation bar has four tabs:
 - **Home**: Miuix status card with plain-language root state and **Root this
   phone** or **Reboot to remove root**, device cards with expandable and
   copyable **Device details**, a Shizuku bridge card, and a
-  latest-event preview.
+  latest-event preview. On `SM-G970U`, a warning card says not to press root
+  again during an active session.
 - **Root**: root status card with daemon PID and refresh, plus a Miuix text
   field, **Run command**, and monospaced terminal output for the root shell.
 - **Superuser**: apps that asked for root, with the grant policy, expiry, and

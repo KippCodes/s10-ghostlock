@@ -124,8 +124,19 @@ jobs:
 
           - APK: s10root-${VERSION_NAME}.apk
           - Package: com.beyond1q.s10root
-          - Targets: SM-G973U1 build SP1A.210812.016.G973U1UEU9IXE1; SM-G970U build SP1A.210812.016.G970USQU9IXE2
+          - Targets:
+            - SM-G973U1, build SP1A.210812.016.G973U1UEU9IXE1 (Galaxy S10)
+            - SM-G970U, build SP1A.210812.016.G970USQU9IXE2 (Galaxy S10e)
           - Requires Android 12+, Shizuku in shell mode, and All files access
+
+          ### What changed
+
+          - Added Galaxy S10e (SM-G970U, build G970USQU9IXE2) support to the normal build. One APK now selects S10 or S10e kernel offsets at runtime from the kernel release.
+          - The SM-G970U result is a tester report from [jedederrick-hash](https://github.com/jedederrick-hash) on [issue #1](https://github.com/KippCodes/s10-ghostlock/issues/1), not tested on an S10e by the maintainer. With the s10e-test-1 test build, temporary root worked on the first try: uid 0, SELinux permissive, bootloader locked, Knox 0, verified boot green, and vbmeta unchanged.
+
+          ### S10e warning
+
+          - Do not press **Root this phone** again while root is already active. On the S10e this can reboot the phone. The phone boots back to clean stock. This will be fixed in the next update.
 
           **Experimental software.** A wrong build or bad offset can crash or reboot the phone. Nothing is flashed; a reboot restores stock.
           EOF

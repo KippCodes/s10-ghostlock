@@ -107,6 +107,7 @@ class RootController(private val context: Context) {
     private var started = false
 
     val deviceModel: String get() = Build.MODEL
+    val isS10e: Boolean get() = deviceModel == "SM-G970U"
     val androidRelease: String get() = Build.VERSION.RELEASE
     val displayBuild: String
         get() = Build.DISPLAY?.takeIf { it.isNotBlank() } ?: "unknown"

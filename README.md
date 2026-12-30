@@ -15,6 +15,10 @@ open-source exploit port it runs.
 > or reboot your phone. Use it only on the exact model and build below, and
 > only on a phone you own and can recover. Nothing is flashed. A reboot
 > restores stock.
+>
+> **S10e warning:** Do not press **Root this phone** again while root is
+> already active. On the S10e this can reboot the phone. This will be fixed in
+> the next update.
 
 ## Screenshots
 
@@ -39,11 +43,15 @@ open-source exploit port it runs.
     `SP1A.210812.016.G970USQU9IXE2`, kernel
     `4.14.190-25741239-abG970USQU9IXE2`
 - Experimental. It builds, and the one-tap root flow works on the `SM-G973U1`
-  target (v1.2.0). `SM-G970U` support is built from stock-firmware offsets and
-  is not tested on a phone yet.
+  target (v1.2.0). `SM-G970U` support is in the normal build starting with
+  v1.2.1. The S10e result is tester reported by
+  [jedederrick-hash](https://github.com/jedederrick-hash) on
+  [#1](https://github.com/KippCodes/s10-ghostlock/issues/1); it has not been
+  tested on an S10e by the maintainer.
 - Other models, builds, and kernels are not supported.
 - Deep suspend, repeated reboots, and the Allow/Deny prompt return were tested
-  on the target device for v1.2.0 (see [Tested behavior](#tested-behavior)).
+  on the `SM-G973U1` target device for v1.2.0 (see
+  [Tested behavior](#tested-behavior)).
   Root attempts can still miss at random and reboot the phone, and long-run
   stability is not verified. See
   [`s10ghostlock-port/README.md`](s10ghostlock-port/README.md) and
@@ -164,7 +172,9 @@ The package ID is `com.beyond1q.s10root`.
    open **Settings > Apps > Special app access > All files access > S10 Root**.
    The app needs this permission to read the grant store under
    `/sdcard/.s10root-su` and to save Allow/Deny responses.
-4. Tap **Root this phone** on the Home screen.
+4. Tap **Root this phone** on the Home screen. On an S10e, do not tap it
+   again while root is already active; this can reboot the phone (see
+   [Known issues](#known-issues)).
 5. When the app shows **Root active**, open the **Root** screen to run commands
    or open **Superuser** to manage grants.
 6. When another app asks for root, S10 Root opens an Allow/Deny prompt. Pick a
@@ -183,7 +193,7 @@ Apps that were already running before root may need a restart to see `su`.
 
 ## Tested behavior
 
-On the target `SM-G973U1` (no S10e phone test yet):
+On the target `SM-G973U1`:
 
 - One-tap root from a clean boot completes and starts the built-in daemon.
 - Root shell commands run as `uid=0(root)` in the shell SELinux domain, so
@@ -219,11 +229,32 @@ On the target `SM-G973U1` (no S10e phone test yet):
   and parked the exploit until the app timed out. A miss could repeat on the
   next boot; a later fresh-boot attempt worked.
 
-These results come from one device and one firmware build. They are not a
-guarantee for other devices or long-term stability.
+On the `SM-G970U` (tester report by
+[jedederrick-hash](https://github.com/jedederrick-hash) on
+[#1](https://github.com/KippCodes/s10-ghostlock/issues/1); not tested on an
+S10e by the maintainer):
+
+- v1.2.1 (merged from the `s10e-test-1` test build): one-tap root from a
+  clean boot completed on the first try with `uid=0(root)` and SELinux
+  permissive. The bootloader stayed locked, the Knox warranty bit stayed 0,
+  verified boot stayed green, and vbmeta and the firmware build stayed
+  unchanged.
+- Pressing **Root this phone** again while the root session was active
+  rebooted the phone. The phone booted back to clean stock: uid 2000, SELinux
+  enforcing, bootloader locked, Knox warranty bit 0, verified boot green, and
+  original vbmeta unchanged. Both boot-reason properties reported "reboot".
+- Deep suspend, repeated attempts, and long-run stability were not tested on
+  the S10e.
+
+These results come from one `SM-G973U1` device and one tester `SM-G970U`
+device. They are not a guarantee for other devices or long-term stability.
 
 ## Known issues
 
+- S10e: do not press **Root this phone** again while root is already active.
+  It can reboot the phone; the phone boots back to clean stock. Reboot to
+  remove root first, or leave the active session alone. This will be fixed in
+  the next update.
 - Root attempts are unreliable: the exploit fire step can miss at random. A
   miss either reboots the phone or parks the exploit until the app times out
   ("root helper did not come up"). Reboot the phone and run **Root this
@@ -238,7 +269,9 @@ guarantee for other devices or long-term stability.
   the screen off. A reboot resets all of this.
 - Right after a fresh-boot root flow, S10 Root can show **Ready to start**
   while root is active, because the app process started before the su mirror
-  existed. Close and reopen S10 Root to refresh the status.
+  existed. Close and reopen S10 Root to refresh the status. On an S10e, do
+  not press **Root this phone** again in this state; it can reboot the phone
+  (see the S10e bullet above).
 - Samsung DEFEX SafePlace still kills a uid-0 process that directly executes
   a binary or script outside its path allowlist, such as running
   `/data/local/tmp/script.sh` directly. Run scripts with `sh <script>`. The
@@ -258,6 +291,9 @@ guarantee for other devices or long-term stability.
 - Nothing is flashed and the bootloader stays locked, but a kernel bug can
   still cause data loss or a boot loop. Back up important data.
 - Do not use this as a daily-driver root solution while testing is incomplete.
+- On the S10e, pressing **Root this phone** again during an active root
+  session reboots the phone. Do not do this; a fix will come in the next
+  update.
 - Root attempts can reboot the phone at random, and deep suspend with root
   active needs the manual steps in [Known issues](#known-issues).
 - The app and exploit need Shizuku in shell mode. They cannot run from the
