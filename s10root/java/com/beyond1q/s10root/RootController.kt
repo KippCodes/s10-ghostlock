@@ -56,6 +56,7 @@ class RootController(private val context: Context) {
         private data class Target(val model: String, val build: String, val kernel: String)
         private val SUPPORTED_TARGETS = listOf(
             Target("SM-G973U1", "G973U1UEU9IXE1", "4.14.190-25741239-abG973U1UEU9IXE1"),
+            Target("SM-G973U", "G973USQU9IXE2", "4.14.190-25741239-abG973USQU9IXE2"),
             Target("SM-G970U", "G970USQU9IXE2", "4.14.190-25741239-abG970USQU9IXE2"),
         )
         private const val MAX_LOG_LINES = 4000

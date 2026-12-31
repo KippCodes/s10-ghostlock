@@ -3,6 +3,7 @@
  *
  * Targets (selected at runtime from the kernel release string):
  *   - Samsung Galaxy S10  SM-G973U1, kernel 4.14.190 (G973U1UEU9IXE1)
+ *   - Samsung Galaxy S10  SM-G973U,  kernel 4.14.190 (G973USQU9IXE2)
  *   - Samsung Galaxy S10e SM-G970U,  kernel 4.14.190 (G970USQU9IXE2)
  *
  * Flow (from the route description, not from the closed binary):
@@ -17,9 +18,10 @@
  *      modprobe_path, trigger a module request, and let the root helper
  *      (/data/local/tmp/m.sh) run.
  *
- * The S10 build was validated on a device. The S10e build uses offsets from
- * its stock firmware and has not been tested on a phone yet. The kernel will
- * panic on a bad guess. Test only with a recovery path.
+ * The SM-G973U1 and SM-G973U builds were validated on a device. The S10e
+ * build uses offsets from its stock firmware and has not been tested by the
+ * maintainer. The kernel will panic on a bad guess. Test only with a
+ * recovery path.
  */
 
 #define _GNU_SOURCE

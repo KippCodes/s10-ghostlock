@@ -32,8 +32,8 @@ static void usage(const char *argv0) {
 static const s10_target_t *select_target_or_die(void) {
     const s10_target_t *t = s10_select_target();
     if (!t) {
-        fprintf(stderr, "[-] unsupported kernel (expected %s or %s)\n",
-                S10_KERNEL_RELEASE, S10E_KERNEL_RELEASE);
+        fprintf(stderr, "[-] unsupported kernel (expected %s, %s, or %s)\n",
+                S10_KERNEL_RELEASE, S10U_KERNEL_RELEASE, S10E_KERNEL_RELEASE);
     }
     return t;
 }
@@ -41,9 +41,9 @@ static const s10_target_t *select_target_or_die(void) {
 static const s10_target_t *select_s10_only_or_die(const char *what) {
     const s10_target_t *t = select_target_or_die();
     if (!t) return NULL;
-    if (strcmp(t->build, S10_BUILD) != 0) {
-        fprintf(stderr, "[-] %s is a legacy %s probe and is not ported to %s\n",
-                what, S10_BUILD, t->build);
+    if (strcmp(t->build, S10_BUILD) != 0 && strcmp(t->build, S10U_BUILD) != 0) {
+        fprintf(stderr, "[-] %s is a legacy %s/%s probe and is not ported to %s\n",
+                what, S10_BUILD, S10U_BUILD, t->build);
         return NULL;
     }
     return t;
@@ -89,8 +89,9 @@ int main(int argc, char **argv) {
 
     if (argc == 2 && strcmp(argv[1], "--check") == 0) {
         const s10_target_t *t = s10_select_target();
-        printf("supported=%s:%s,%s:%s\n",
-               S10_MODEL, S10_BUILD, S10E_MODEL, S10E_BUILD);
+        printf("supported=%s:%s,%s:%s,%s:%s\n",
+               S10_MODEL, S10_BUILD, S10U_MODEL, S10U_BUILD,
+               S10E_MODEL, S10E_BUILD);
         printf("model_target=%s\nbuild_target=%s\nkernel_target=%s\n",
                t ? t->model : "unsupported",
                t ? t->build : "unsupported",
@@ -255,7 +256,7 @@ int main(int argc, char **argv) {
     }
 
     if (argc >= 4 && strcmp(argv[1], "phy") == 0 && strcmp(argv[3], "sx") == 0) {
-        /* Native phy route for the exact S10 or S10e build. */
+        /* Native phy route for the exact S10/S10e builds. */
         const s10_target_t *tgt = select_target_or_die();
         if (!tgt) return 2;
         uint64_t slide=0; int ok=0;

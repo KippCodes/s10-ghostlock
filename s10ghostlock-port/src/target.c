@@ -9,8 +9,8 @@
  *                      X19 at +0x48..+0xef.
  *  copy_page_to_iter:  X20 holds the direct-map page pointer at +0x000..+0x3cf.
  *  rb_insert_color:    X1 is sampled in +0x1c..+0x23f.
- * vfs_read and copy_page_to_iter keep the same link address; rb_insert_color
- * moves in the S10e build.
+ * vfs_read and copy_page_to_iter keep the same link address on all three
+ * builds; rb_insert_color moves in the S10e build.
  */
 static const s10_target_t S10_TARGET = {
     .model = S10_MODEL,
@@ -52,6 +52,48 @@ static const s10_target_t S10_TARGET = {
     .win_page_w1_hi = LINK_COPY_PAGE_TO_ITER - LINK_TEXT + 0x3d0ULL,
     .win_page_rb_lo = LINK_RB_INSERT_COLOR - LINK_TEXT + 0x1cULL,
     .win_page_rb_hi = LINK_RB_INSERT_COLOR - LINK_TEXT + 0x240ULL,
+};
+
+static const s10_target_t S10U_TARGET = {
+    .model = S10U_MODEL,
+    .build = S10U_BUILD,
+    .kernel_release = S10U_KERNEL_RELEASE,
+    .link_text_base = S10U_LINK_TEXT,
+    .link_init_task = S10U_LINK_INIT_TASK,
+    .link_init_cred = S10U_LINK_INIT_CRED,
+    .link_init_mm = S10U_LINK_INIT_MM,
+    .link_init_nsproxy = S10U_LINK_INIT_NSPROXY,
+    .link_swapper_pg_dir = S10U_LINK_SWAPPER_PGD,
+    .link_empty_zero_page = S10U_LINK_EMPTY_ZERO_PAGE,
+    .link_memstart_addr = S10U_LINK_MEMSTART_ADDR,
+    .link_kimage_voffset = S10U_LINK_KIMAGE_VOFFSET,
+    .link_tasklist_lock = S10U_LINK_TASKLIST_LOCK,
+    .link_selinux_enforcing = S10U_LINK_SELINUX_ENFORCING,
+    .link_selinux_state = S10U_LINK_SELINUX_STATE,
+    .link_security_hook_heads = S10U_LINK_SECURITY_HOOK_HEADS,
+    .link_commit_creds = S10U_LINK_COMMIT_CREDS,
+    .link_prepare_kernel_cred = S10U_LINK_PREPARE_KERNEL_CRED,
+    .link_configfs_read_file = S10U_LINK_CONFIGFS_READ_FILE,
+    .link_configfs_write_bin_file = S10U_LINK_CONFIGFS_WRITE_BIN_FILE,
+    .link_noop_llseek = S10U_LINK_NOOP_LLSEEK,
+    .link_ashmem_ioctl = S10U_LINK_ASHMEM_IOCTL,
+    .link_ashmem_compat_ioctl = S10U_LINK_COMPAT_ASHMEM_IOCTL,
+    .link_ashmem_mmap = S10U_LINK_ASHMEM_MMAP,
+    .link_ashmem_open = S10U_LINK_ASHMEM_OPEN,
+    .link_ashmem_fops = S10U_LINK_ASHMEM_FOPS,
+    .link_ashmem_misc = S10U_LINK_ASHMEM_MISC,
+    .link_anon_pipe_buf_ops = S10U_LINK_ANON_PIPE_BUF_OPS,
+    .link_modprobe_path = S10U_LINK_MODPROBE_PATH,
+    .link_core_pattern = S10U_LINK_CORE_PATTERN,
+    .link_root_task_group = S10U_LINK_ROOT_TASK_GROUP,
+    .win_file_w1_lo = S10U_LINK_VFS_READ - S10U_LINK_TEXT,
+    .win_file_w1_hi = S10U_LINK_VFS_READ - S10U_LINK_TEXT + 0x48ULL,
+    .win_file_w2_lo = S10U_LINK_VFS_READ - S10U_LINK_TEXT + 0x48ULL,
+    .win_file_w2_hi = S10U_LINK_VFS_READ - S10U_LINK_TEXT + 0xf0ULL,
+    .win_page_w1_lo = S10U_LINK_COPY_PAGE_TO_ITER - S10U_LINK_TEXT,
+    .win_page_w1_hi = S10U_LINK_COPY_PAGE_TO_ITER - S10U_LINK_TEXT + 0x3d0ULL,
+    .win_page_rb_lo = S10U_LINK_RB_INSERT_COLOR - S10U_LINK_TEXT + 0x1cULL,
+    .win_page_rb_hi = S10U_LINK_RB_INSERT_COLOR - S10U_LINK_TEXT + 0x240ULL,
 };
 
 static const s10_target_t S10E_TARGET = {
@@ -105,6 +147,7 @@ const s10_target_t *s10_default_target(void) {
 const s10_target_t *s10_target_for_release(const char *release) {
     if (!release) return NULL;
     if (strstr(release, S10_KERNEL_RELEASE)) return &S10_TARGET;
+    if (strstr(release, S10U_KERNEL_RELEASE)) return &S10U_TARGET;
     if (strstr(release, S10E_KERNEL_RELEASE)) return &S10E_TARGET;
     return NULL;
 }
