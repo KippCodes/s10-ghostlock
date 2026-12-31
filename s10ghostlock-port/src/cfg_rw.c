@@ -16,8 +16,8 @@
  * It is NOT the memory-corruption trigger. It is only useful after the
  * ashmem file->f_op has been hijacked to the fake configfs-capable fops.
  *
- * Layout used by both target builds (SM-G973U1 and SM-G970U, 4.14.190),
- * recovered from fn_cfg_rw (0x9630):
+ * Layout used by all target builds (SM-G973U1, SM-G973U, and SM-G970U,
+ * 4.14.190), recovered from fn_cfg_rw (0x9630):
  *   struct (128 bytes, zero-initialized):
  *     +0x05  u64  page      = target - (ASHMEM_MAGIC - len)
  *     +0x3d  u32  needs/zero = 0

@@ -2,6 +2,7 @@
 #define S10_KOFFSETS_H
 #include <stdint.h>
 #include "offsets_s10_g973u1ueu9ixe1.h"
+#include "offsets_s10_g973usqu9ixe2.h"
 #include "offsets_s10e_g970usqu9ixe2.h"
 
 /*
@@ -14,9 +15,9 @@ static inline uint64_t kaddr(uint64_t link_addr, uint64_t slide) {
 }
 
 /*
- * Samsung 4.14.190 task_struct layout. The S10 and S10e kernel configs
- * differ only in device drivers, so the core struct layout is shared.
- * Offsets verified against the S10e vmlinux disassembly.
+ * Samsung 4.14.190 task_struct layout. The S10 (SM-G973U1/SM-G973U) and
+ * S10e kernel configs differ only in device drivers, so the core struct
+ * layout is shared. Offsets verified against the S10/S10e vmlinux disassembly.
  */
 #define TASK_REAL_CRED_OFF      UINT64_C(0x850)  /* commit_creds: [current+0x850] */
 #define TASK_CRED_OFF           UINT64_C(0x858)  /* commit_creds: [current+0x858] */

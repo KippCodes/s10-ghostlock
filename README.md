@@ -6,10 +6,10 @@
 [![Android 12+](https://img.shields.io/badge/android-12%2B-3ddc84?style=flat-square&logo=android&logoColor=white)](#requirements)
 [![Discord](https://img.shields.io/badge/Discord-join-5865F2?style=flat-square&logo=discord&logoColor=white)](https://discord.gg/YgpPRYHmFy)
 
-Experimental Temp Root for the Samsung Galaxy S10 (`SM-G973U1`) and Galaxy
-S10e (`SM-G970U`) on two exact firmware builds. Root lives in memory only; a
-reboot restores stock. This repository contains an Android app and the
-open-source exploit port it runs.
+Experimental Temp Root for the Samsung Galaxy S10 (`SM-G973U1` and
+`SM-G973U`) and Galaxy S10e (`SM-G970U`) on three exact firmware builds. Root
+lives in memory only; a reboot restores stock. This repository contains an
+Android app and the open-source exploit port it runs.
 
 > **Warning:** This is security research software. A kernel exploit can crash
 > or reboot your phone. Use it only on the exact model and build below, and
@@ -39,12 +39,16 @@ open-source exploit port it runs.
   - `SM-G973U1` (`beyond1qlteue`), build
     `SP1A.210812.016.G973U1UEU9IXE1`, kernel
     `4.14.190-25741239-abG973U1UEU9IXE1`
+  - `SM-G973U` (`beyond1qlte`), build
+    `SP1A.210812.016.G973USQU9IXE2`, kernel
+    `4.14.190-25741239-abG973USQU9IXE2`
   - `SM-G970U` (`beyond0qlte`), build
     `SP1A.210812.016.G970USQU9IXE2`, kernel
     `4.14.190-25741239-abG970USQU9IXE2`
 - Experimental. It builds, and the one-tap root flow works on the `SM-G973U1`
-  target (v1.2.0). `SM-G970U` support is in the normal build starting with
-  v1.2.1. The S10e result is tester reported by
+  target (v1.2.0) and the `SM-G973U` target (`G973USQU9IXE2`, tested on a
+  phone and rooted successfully). `SM-G970U` support is in the normal build
+  starting with v1.2.1. The S10e result is tester reported by
   [jedederrick-hash](https://github.com/jedederrick-hash) on
   [#1](https://github.com/KippCodes/s10-ghostlock/issues/1); it has not been
   tested on an S10e by the maintainer.
@@ -97,7 +101,9 @@ No closed exploit binary, Magisk, or KernelSU is used.
 
 - Samsung Galaxy S10 `SM-G973U1` with build
   `SP1A.210812.016.G973U1UEU9IXE1` and kernel
-  `4.14.190-25741239-abG973U1UEU9IXE1`, or Samsung Galaxy S10e `SM-G970U`
+  `4.14.190-25741239-abG973U1UEU9IXE1`, Samsung Galaxy S10 `SM-G973U` with
+  build `SP1A.210812.016.G973USQU9IXE2` and kernel
+  `4.14.190-25741239-abG973USQU9IXE2`, or Samsung Galaxy S10e `SM-G970U`
   with build `SP1A.210812.016.G970USQU9IXE2` and kernel
   `4.14.190-25741239-abG970USQU9IXE2`
 - Android 12 or newer
@@ -247,7 +253,9 @@ S10e by the maintainer):
   the S10e.
 
 These results come from one `SM-G973U1` device and one tester `SM-G970U`
-device. They are not a guarantee for other devices or long-term stability.
+device; the `SM-G973U` target has also been tested on a phone and rooted
+successfully. These results are not a guarantee for other devices or
+long-term stability.
 
 ## Known issues
 
