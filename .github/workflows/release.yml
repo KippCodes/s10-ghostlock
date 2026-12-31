@@ -132,8 +132,8 @@ jobs:
 
           ### What changed
 
-          - Added Galaxy S10 (SM-G973U, build G973USQU9IXE2) and Galaxy S10e (SM-G970U, build G970USQU9IXE2) support to the normal build. One APK now selects S10 or S10e kernel offsets at runtime from the kernel release.
-          - The shell service now reports `root is already active` and exits 0 before it clears markers or launches the exploit again, so pressing Root during an active session does not start a second run.
+          - Added Galaxy S10 (SM-G973U, build G973USQU9IXE2) support to the normal build. One APK now selects S10 or S10e kernel offsets at runtime from the kernel release.
+          - The shell service now reports `root is already active` and exits 0 before it stages the payload, clears markers, or launches the exploit again, so pressing Root during an active session does not start a second run. The S10e second-press and Ready-screen fixes are pending S10e confirmation.
           - Root setup now applies the `/system/bin` mirror to the running app's mount namespace, and the app keeps the confirmed `Root active` state after a successful flow without a restart.
           - The SM-G970U result is a tester report from [jedederrick-hash](https://github.com/jedederrick-hash) on [issue #1](https://github.com/KippCodes/s10-ghostlock/issues/1), not tested on an S10e by the maintainer. With the s10e-test-1 test build, temporary root worked on the first try: uid 0, SELinux permissive, bootloader locked, Knox 0, verified boot green, and vbmeta unchanged.
 

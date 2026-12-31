@@ -47,6 +47,7 @@ class RootController(private val context: Context) {
         private const val SHIZUKU_PERMISSION_REQUEST = 43499
         private const val STORE_DIR = "/sdcard/.s10root-su"
         private const val APP_PID_FILE = "/sdcard/.s10root-app.pid"
+        private const val ROOT_PID_PREFIX = "[+] root daemon pid: "
         private const val SU_BIN = "/system_ext/bin/su"
         private const val SU_BIN_FALLBACK = "/system/bin/su"
         // DEFEX blocks /system/bin/reboot from the kernel domain, so set the
@@ -82,7 +83,7 @@ class RootController(private val context: Context) {
         private set
     var rootActive by mutableStateOf(false)
         private set
-    val isRootActive: Boolean get() = rootActive || rootConfirmed || rootState == RootState.SUCCESS
+    val isRootActive: Boolean get() = rootActive || rootState == RootState.SUCCESS
     var rootPid by mutableStateOf("")
         private set
     var permissionRequestPending: Boolean = false
@@ -108,8 +109,6 @@ class RootController(private val context: Context) {
     private var shellServiceBound = false
     private var stagedPayload: File? = null
     private var started = false
-
-    private var rootConfirmed = false
 
     val deviceModel: String get() = Build.MODEL
     val androidRelease: String get() = Build.VERSION.RELEASE
@@ -166,6 +165,10 @@ class RootController(private val context: Context) {
             appendLog(line)
             if (line != null && line.startsWith("[*] ")) {
                 ui.post { currentStage = line }
+            }
+            if (line != null && line.startsWith(ROOT_PID_PREFIX)) {
+                val pid = line.removePrefix(ROOT_PID_PREFIX).trim()
+                if (pid.isNotEmpty()) ui.post { rootPid = pid }
             }
         }
 
@@ -371,11 +374,16 @@ class RootController(private val context: Context) {
                 shellServiceBound = false
                 shellService = null
             }
+            try {
+                File(APP_PID_FILE).delete()
+            } catch (_: Throwable) {
+            }
             if (code == 0) {
-                rootConfirmed = true
                 rootActive = true
                 rootState = RootState.SUCCESS
             } else {
+                rootActive = false
+                rootPid = ""
                 rootState = RootState.FAILED
             }
             currentStage = ""
@@ -392,27 +400,28 @@ class RootController(private val context: Context) {
             val lines = result.output.split(Regex("\\r?\\n"))
             val pid = if (lines.size > 1) lines[1].trim() else ""
             ui.post {
-                when {
-                    active -> {
-                        rootConfirmed = true
-                        rootActive = true
-                        rootPid = pid
-                        if (!flowActive) rootState = RootState.SUCCESS
-                    }
-                    rootConfirmed && rootState == RootState.SUCCESS && !flowActive -> {
-                        // The app process can start before the su mirror exists.
-                        // Keep the confirmed session instead of showing Ready.
-                        rootActive = true
-                    }
-                    !flowActive -> {
-                        rootActive = false
-                        rootPid = ""
-                        if (rootState != RootState.FAILED) rootState = RootState.IDLE
-                    }
+                val keepConfirmed = !active && !flowActive && rootState == RootState.SUCCESS
+                if (active) {
+                    rootActive = true
+                    rootPid = pid
+                    if (!flowActive) rootState = RootState.SUCCESS
+                } else if (keepConfirmed) {
+                    // The root flow finished with code 0. The app process can
+                    // start before the su mirror exists, so do not drop a
+                    // confirmed session back to Ready on a failed probe.
+                    rootActive = true
+                    val reason = result.output.trim()
+                        .lineSequence()
+                        .firstOrNull { it.isNotBlank() }
+                        ?: "exit ${result.code}"
+                    appendLog("[!] root check failed: $reason (restart S10 Root if root shell is unavailable)")
+                } else if (!flowActive) {
+                    rootActive = false
+                    rootPid = ""
+                    if (rootState != RootState.FAILED) rootState = RootState.IDLE
                 }
                 if (announce) {
-                    val shownActive = active || (rootConfirmed && rootState == RootState.SUCCESS)
-                    appendLog(if (shownActive) "[+] root is active" else "[-] root is not active")
+                    appendLog(if (rootActive) "[+] root is active" else "[-] root is not active")
                 }
             }
         }

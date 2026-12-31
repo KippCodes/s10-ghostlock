@@ -91,6 +91,23 @@ public final class ShellUserService extends IS10RootShell.Stub {
             }
             cancelled.set(false);
             try {
+                String existing = runShellCapture("/system_ext/bin/su -c id 2>&1", 15).trim();
+                if (existing.startsWith("uid=0")) {
+                    running.set(false);
+                    closeQuietly(payload);
+                    sendOutput(callback, "[+] root is already active");
+                    sendOutput(callback, "[+] reboot the phone to drop root; nothing was flashed");
+                    sendExit(callback, 0);
+                    return;
+                }
+            } catch (Throwable t) {
+                running.set(false);
+                closeQuietly(payload);
+                sendOutput(callback, "[-] root check failed: " + message(t));
+                sendExit(callback, 1);
+                return;
+            }
+            try {
                 stagePayload(payload);
             } catch (Throwable t) {
                 running.set(false);
@@ -163,15 +180,6 @@ public final class ShellUserService extends IS10RootShell.Stub {
             if (uid != 2000) {
                 throw new IOException("shell service must run as uid 2000 (Shizuku via Wireless debugging), got uid "
                         + uid + "; reboot and start Shizuku in shell mode");
-            }
-
-            sendOutput(callback, "[*] checking Temp Root");
-            String existing = runShellCapture("/system_ext/bin/su -c id 2>&1", 15).trim();
-            if (existing.startsWith("uid=0")) {
-                sendOutput(callback, "[+] root is already active");
-                sendOutput(callback, "[+] reboot the phone to drop root; nothing was flashed");
-                exitCode = 0;
-                return;
             }
 
             sendOutput(callback, "[*] clearing stale s10phys and markers");

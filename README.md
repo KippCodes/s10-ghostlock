@@ -76,7 +76,7 @@ temporary root for the samsung galaxy s10 (`SM-G973U1`) and s10e (`SM-G970U`), o
 1. start Shizuku in shell mode through **Wireless debugging** and grant the app access.
 2. the app runs the exploit as uid 2000 through Shizuku. SELinux blocks the kernel primitives it needs in the normal app domain.
 3. the exploit starts a root helper. the app then runs `rootd_setup.sh` to start `s10su --daemon`.
-4. `s10binmgr` builds a tmpfs mirror of `/system/bin` in the init and zygote mount namespaces. it adds `su` wrappers without changing real system files.
+4. `s10binmgr` builds a tmpfs mirror of `/system/bin` in the init and zygote mount namespaces, and in the running S10 Root app process. it adds `su` wrappers without changing real system files.
 5. other apps ask for root through `s10su`. unknown apps get the Allow/Deny prompt.
 
 no closed exploit binary, Magisk, or KernelSU is used.

@@ -70,7 +70,9 @@ exploit: SELinux blocks `/dev/ashmem`, `perf_event_open`, and tracefs there.
   earlier slot bind) for the shell exec helper.
 - App processes run in per-app mount namespaces copied from `zygote`, so
   `s10binmgr --ns` enters the `zygote64` and `zygote` mount namespaces and
-  builds the same mirror (tmpfs, binds, `su` wrapper, client) there. Apps that
+  builds the same mirror (tmpfs, binds, `su` wrapper, client) there. During
+  setup, `rootd_setup.sh` also enters the running S10 Root app's mount
+  namespace (using the PID in `/sdcard/.s10root-app.pid`). Other apps that
   were already running before root must be restarted to get the new namespace.
 - The daemon listens on abstract socket `@s10su`, uses `SO_PEERCRED`, and
   forks `/system/bin/sh` as uid 0 in the shell SELinux domain
@@ -134,10 +136,10 @@ No closed exploit binary, Magisk, or KernelSU is bundled or used.
   namespace exec helper).
 - `native/s10exec.c`: `LD_PRELOAD` shim that routes `/data/*` execs through
   `/system/bin/e2fsck --s10exec`.
-- `native/s10binmgr.c`: static `/system/bin` mirror helper (init namespace and
-  zygote mount namespaces).
+- `native/s10binmgr.c`: static `/system/bin` mirror helper (init namespace,
+  zygote mount namespaces, and the running S10 Root app).
 - `payload/rootd_setup.sh`: stages and starts the daemon, builds the mirror in
-  the init and zygote namespaces, and installs the `su` wrappers.
+  the init, zygote, and S10 Root app namespaces, and installs the `su` wrappers.
 - `java/com/beyond1q/s10root/MainActivity.kt`: Compose host activity.
 - `java/com/beyond1q/s10root/S10RootUi.kt`: Compose/Miuix theme, shell, Home,
   Root, Superuser, Logs, and dialogs.
