@@ -503,26 +503,6 @@ private fun HomeScreen(
             }
         }
 
-        if (controller.isS10e) {
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                insideMargin = PaddingValues(16.dp),
-            ) {
-                Text(
-                    text = stringResource(R.string.s10e_warning_title),
-                    style = MiuixTheme.textStyles.title4,
-                    color = error,
-                    fontWeight = FontWeight.SemiBold,
-                )
-                Spacer(Modifier.height(6.dp))
-                Text(
-                    text = stringResource(R.string.s10e_double_root_warning),
-                    style = MiuixTheme.textStyles.body2,
-                    color = MiuixTheme.colorScheme.onSurface,
-                )
-            }
-        }
-
         SectionTitle(stringResource(R.string.section_device))
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -1008,18 +988,13 @@ private fun AppDialogHost(
         is AppDialog.RevokeConfirm -> stringResource(R.string.revoke_confirm_title)
         null -> null
     }
-    val rootConfirmSummary = stringResource(
-        R.string.root_confirm_message,
-        controller.deviceModel,
-        controller.displayBuild,
-        controller.kernelRelease,
-    ) + if (controller.isS10e) {
-        "\n\n" + stringResource(R.string.s10e_double_root_warning)
-    } else {
-        ""
-    }
     val summary = when (active) {
-        AppDialog.RootConfirm -> rootConfirmSummary
+        AppDialog.RootConfirm -> stringResource(
+            R.string.root_confirm_message,
+            controller.deviceModel,
+            controller.displayBuild,
+            controller.kernelRelease,
+        )
         AppDialog.RebootConfirm -> stringResource(
             R.string.reboot_message,
             controller.deviceModel,

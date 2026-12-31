@@ -46,7 +46,9 @@ class RootController(private val context: Context) {
         private const val PAYLOAD_ASSET = "payload.zip"
         private const val SHIZUKU_PERMISSION_REQUEST = 43499
         private const val STORE_DIR = "/sdcard/.s10root-su"
+        private const val APP_PID_FILE = "/sdcard/.s10root-app.pid"
         private const val SU_BIN = "/system_ext/bin/su"
+        private const val SU_BIN_FALLBACK = "/system/bin/su"
         // DEFEX blocks /system/bin/reboot from the kernel domain, so set the
         // Android powerctl property in the shell domain instead.
         private const val REBOOT_COMMAND =
@@ -80,7 +82,7 @@ class RootController(private val context: Context) {
         private set
     var rootActive by mutableStateOf(false)
         private set
-    val isRootActive: Boolean get() = rootActive || rootState == RootState.SUCCESS
+    val isRootActive: Boolean get() = rootActive || rootConfirmed || rootState == RootState.SUCCESS
     var rootPid by mutableStateOf("")
         private set
     var permissionRequestPending: Boolean = false
@@ -107,8 +109,9 @@ class RootController(private val context: Context) {
     private var stagedPayload: File? = null
     private var started = false
 
+    private var rootConfirmed = false
+
     val deviceModel: String get() = Build.MODEL
-    val isS10e: Boolean get() = deviceModel == "SM-G970U"
     val androidRelease: String get() = Build.VERSION.RELEASE
     val displayBuild: String
         get() = Build.DISPLAY?.takeIf { it.isNotBlank() } ?: "unknown"
@@ -302,6 +305,7 @@ class RootController(private val context: Context) {
         appendLog("==== root flow start ====")
         worker.execute {
             try {
+                writeAppPid()
                 val dst = File(context.filesDir, PAYLOAD_ASSET)
                 stagedPayload = dst
                 context.assets.open(PAYLOAD_ASSET).use { input ->
@@ -367,7 +371,13 @@ class RootController(private val context: Context) {
                 shellServiceBound = false
                 shellService = null
             }
-            rootState = if (code == 0) RootState.SUCCESS else RootState.FAILED
+            if (code == 0) {
+                rootConfirmed = true
+                rootActive = true
+                rootState = RootState.SUCCESS
+            } else {
+                rootState = RootState.FAILED
+            }
             currentStage = ""
             appendLog(if (code == 0) "==== root flow done ====" else "==== root flow failed ====")
             checkRootState(false)
@@ -382,26 +392,49 @@ class RootController(private val context: Context) {
             val lines = result.output.split(Regex("\\r?\\n"))
             val pid = if (lines.size > 1) lines[1].trim() else ""
             ui.post {
-                rootActive = active
-                rootPid = pid
-                if (!flowActive) {
-                    if (active) {
-                        rootState = RootState.SUCCESS
-                    } else if (rootState != RootState.FAILED) {
-                        rootState = RootState.IDLE
+                when {
+                    active -> {
+                        rootConfirmed = true
+                        rootActive = true
+                        rootPid = pid
+                        if (!flowActive) rootState = RootState.SUCCESS
+                    }
+                    rootConfirmed && rootState == RootState.SUCCESS && !flowActive -> {
+                        // The app process can start before the su mirror exists.
+                        // Keep the confirmed session instead of showing Ready.
+                        rootActive = true
+                    }
+                    !flowActive -> {
+                        rootActive = false
+                        rootPid = ""
+                        if (rootState != RootState.FAILED) rootState = RootState.IDLE
                     }
                 }
                 if (announce) {
-                    appendLog(if (active) "[+] root is active" else "[-] root is not active")
+                    val shownActive = active || (rootConfirmed && rootState == RootState.SUCCESS)
+                    appendLog(if (shownActive) "[+] root is active" else "[-] root is not active")
                 }
             }
+        }
+    }
+
+    private fun writeAppPid() {
+        try {
+            File(APP_PID_FILE).writeText("${android.os.Process.myPid()}\n")
+        } catch (t: Throwable) {
+            appendLog("[!] app pid file write failed: ${message(t)}")
         }
     }
 
     private fun runSu(command: String, timeoutSec: Long): SuResult {
         var process: Process? = null
         try {
-            val builder = ProcessBuilder(SU_BIN, "-c", command)
+            val bin = when {
+                File(SU_BIN).canExecute() -> SU_BIN
+                File(SU_BIN_FALLBACK).canExecute() -> SU_BIN_FALLBACK
+                else -> SU_BIN
+            }
+            val builder = ProcessBuilder(bin, "-c", command)
             builder.redirectErrorStream(true)
             process = builder.start()
             process.outputStream.close()

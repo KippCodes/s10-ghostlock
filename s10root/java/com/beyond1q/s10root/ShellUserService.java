@@ -165,6 +165,15 @@ public final class ShellUserService extends IS10RootShell.Stub {
                         + uid + "; reboot and start Shizuku in shell mode");
             }
 
+            sendOutput(callback, "[*] checking Temp Root");
+            String existing = runShellCapture("/system_ext/bin/su -c id 2>&1", 15).trim();
+            if (existing.startsWith("uid=0")) {
+                sendOutput(callback, "[+] root is already active");
+                sendOutput(callback, "[+] reboot the phone to drop root; nothing was flashed");
+                exitCode = 0;
+                return;
+            }
+
             sendOutput(callback, "[*] clearing stale s10phys and markers");
             runShellCapture("/system/bin/pkill -x s10phys 2>/dev/null; true", 10);
             sleepChecked(500);

@@ -40,9 +40,10 @@ with the `s10e-test-1` build (`SM-G970U`, `G970USQU9IXE2`): temporary root
 worked on the first try with uid 0, SELinux permissive, bootloader locked,
 Knox 0, verified boot green, and vbmeta unchanged. This is a tester report;
 the maintainer has not tested an S10e. Pressing Root again while a root
-session was active rebooted the phone; the app warns about this and a fix
-will come in the next update. Deep suspend and long-run stability were not
-tested on the S10e. Its symbols and perf windows were extracted from the
+session was active rebooted the phone in v1.2.1. v1.2.2 makes the shell
+service refuse to start the exploit when root is already active and keeps the
+app on Root active; this is not yet confirmed on an S10e. Deep suspend and
+long-run stability were not tested on the S10e. Its symbols and perf windows were extracted from the
 stock `G970USQU9IXE2` boot image. The S10e kernel config differs from S10
 only in device drivers, so the task struct layout and KASLR anchors are
 shared; the symbol table and `rb_insert_color` perf window differ.

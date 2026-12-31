@@ -9,8 +9,6 @@
 temporary root for the samsung galaxy s10 (`SM-G973U1`) and s10e (`SM-G970U`), on two exact firmware builds. it's a port of the GhostLock chain (CVE-2026-43499), with an Android app and its own su daemon. root lives in memory only; a reboot restores stock. this repo has the app and the open-source exploit port it runs.
 
 > **warning:** this is security research software. a kernel exploit can crash or reboot your phone. use it only on the exact models and builds below, and only on a phone you own and can recover. nothing is flashed. a reboot restores stock.
->
-> **s10e warning:** do not press **Root this phone** again while root is already active. on the s10e this can reboot the phone. this will be fixed in the next update.
 
 ## screenshots
 
@@ -151,7 +149,7 @@ the package id is `com.beyond1q.s10root`.
 1. open Shizuku and start it from **Wireless debugging** (shell mode).
 2. open **S10 Root** and grant the Shizuku permission request.
 3. enable **All files access** for **S10 Root** in Android settings. Android doesn't show a runtime prompt for this. on stock Android 12, open **Settings > Apps > Special app access > All files access > S10 Root**. the app needs this to read the grant store under `/sdcard/.s10root-su` and to save Allow/Deny responses.
-4. tap **Root this phone** on the home screen. on an s10e, don't tap it again while root is already active; it can reboot the phone (see [known issues](#known-issues)).
+4. tap **Root this phone** on the home screen.
 5. when the app shows **Root active**, open the **Root** screen to run commands or open **Superuser** to manage grants.
 6. when another app asks for root, S10 Root opens an Allow/Deny prompt. pick a duration (10 minutes to 24 hours, or **Forever**), then tap **Grant** or **Deny**.
 7. reboot the phone to drop root and remove all mounts. tap **Reboot to remove root** on the home screen and confirm, or do a normal reboot.
@@ -216,6 +214,10 @@ S10e by the maintainer):
   rebooted the phone. The phone booted back to clean stock: uid 2000, SELinux
   enforcing, bootloader locked, Knox warranty bit 0, verified boot green, and
   original vbmeta unchanged. Both boot-reason properties reported "reboot".
+- v1.2.2 adds a guard that refuses to start the exploit when root is already
+  active, keeps the app on **Root active** after a successful flow, and adds
+  the app's own process to the su mirror. These fixes are pending an S10e
+  test.
 - Deep suspend, repeated attempts, and long-run stability were not tested on
   the S10e.
 
@@ -226,10 +228,6 @@ long-term stability.
 
 ## Known issues
 
-- S10e: do not press **Root this phone** again while root is already active.
-  It can reboot the phone; the phone boots back to clean stock. Reboot to
-  remove root first, or leave the active session alone. This will be fixed in
-  the next update.
 - Root attempts are unreliable: the exploit fire step can miss at random. A
   miss either reboots the phone or parks the exploit until the app times out
   ("root helper did not come up"). Reboot the phone and run **Root this
@@ -242,11 +240,6 @@ long-term stability.
   example, `echo /sbin/modprobe > /proc/sys/kernel/modprobe` and `echo core >
   /proc/sys/kernel/core_pattern`), kill leftover `m.sh` processes, and turn
   the screen off. A reboot resets all of this.
-- Right after a fresh-boot root flow, S10 Root can show **Ready to start**
-  while root is active, because the app process started before the su mirror
-  existed. Close and reopen S10 Root to refresh the status. On an S10e, do
-  not press **Root this phone** again in this state; it can reboot the phone
-  (see the S10e bullet above).
 - Samsung DEFEX SafePlace still kills a uid-0 process that directly executes
   a binary or script outside its path allowlist, such as running
   `/data/local/tmp/script.sh` directly. Run scripts with `sh <script>`. The
@@ -266,9 +259,6 @@ long-term stability.
 - Nothing is flashed and the bootloader stays locked, but a kernel bug can
   still cause data loss or a boot loop. Back up important data.
 - Do not use this as a daily-driver root solution while testing is incomplete.
-- On the S10e, pressing **Root this phone** again during an active root
-  session reboots the phone. Do not do this; a fix will come in the next
-  update.
 - Root attempts can reboot the phone at random, and deep suspend with root
   active needs the manual steps in [Known issues](#known-issues).
 - The app and exploit need Shizuku in shell mode. They cannot run from the
@@ -313,16 +303,15 @@ on the `SM-G970U` (tester report by [jedederrick-hash](https://github.com/jedede
 
 - v1.2.1 (merged from the `s10e-test-1` test build): one-tap root from a clean boot completed on the first try with `uid=0(root)` and SELinux permissive. the bootloader stayed locked, the Knox warranty bit stayed 0, verified boot stayed green, and vbmeta and the firmware build stayed unchanged.
 - pressing **Root this phone** again while the root session was active rebooted the phone. the phone booted back to clean stock: uid 2000, SELinux enforcing, bootloader locked, Knox warranty bit 0, verified boot green, and original vbmeta unchanged. both boot-reason properties reported "reboot".
+- v1.2.2 adds a guard for that second press and keeps the app on **Root active**; both fixes are pending an s10e test.
 - deep suspend, repeated attempts, and long-run stability were not tested on the s10e.
 
 these results come from one `SM-G973U1` device and one tester `SM-G970U` device. they aren't a guarantee for other devices or long-term stability.
 
 ## known issues
 
-- s10e: don't press **Root this phone** again while root is already active. it can reboot the phone; the phone boots back to clean stock. reboot to remove root first, or leave the active session alone. this will be fixed in the next update.
 - root attempts are unreliable: the exploit fire step can miss at random. a miss either reboots the phone or parks the exploit until the app times out ("root helper did not come up"). reboot the phone and run **Root this phone** again.
 - while root is active, the exploit points `/proc/sys/kernel/modprobe` and `/proc/sys/kernel/core_pattern` at `/data/local/tmp/m.sh`, a helper script that never exits. a module autoload can then block the calling thread (seen in SystemServer) and deep suspend aborts with "tasks refusing to freeze". to test deep sleep with root active, restore the sysctls as root (for example, `echo /sbin/modprobe > /proc/sys/kernel/modprobe` and `echo core > /proc/sys/kernel/core_pattern`), kill leftover `m.sh` processes, and turn the screen off. a reboot resets all of this.
-- right after a fresh-boot root flow, S10 Root can show **Ready to start** while root is active, because the app process started before the `su` mirror existed. close and reopen S10 Root to refresh the status. on an s10e, don't press **Root this phone** again in this state; it can reboot the phone (see the s10e bullet above).
 - samsung DEFEX SafePlace still kills a uid-0 process that directly executes a binary or script outside its path allowlist, such as running `/data/local/tmp/script.sh` directly. run scripts with `sh <script>`. the root shell prelude defines functions for DEFEX-protected wrapper commands such as `pm`, `am`, and `settings`, so call them by plain name, not absolute path. root shells also load `/dev/.s10root/s10exec.so` through `LD_PRELOAD`; it sends `exec` and direct runs of `/data/*` binaries through the whitelisted `/system/bin/e2fsck` path in a private mount namespace.
 - RFM Radio 0.11.0 reports this phone's `rtc6213n-fmtuner` FM driver as unsupported after its root check passes. its allowlist accepts `iris`, `tavarua`, `rtc6226`, and samsung `s610` only.
 
@@ -331,7 +320,6 @@ these results come from one `SM-G973U1` device and one tester `SM-G970U` device.
 - use only the exact models, builds, and kernels listed above. a wrong offset can panic the kernel.
 - nothing is flashed and the bootloader stays locked, but a kernel bug can still cause data loss or a boot loop. back up important data.
 - don't use this as a daily-driver root solution while testing is incomplete.
-- on the s10e, pressing **Root this phone** again during an active root session reboots the phone. don't do it; a fix will come in the next update.
 - root attempts can reboot the phone at random, and deep suspend with root active needs the manual steps in [known issues](#known-issues).
 - the app and exploit need Shizuku in shell mode. they can't run from the normal app domain on this firmware.
 - SELinux is set permissive while root is active. reboot to restore enforcing mode.

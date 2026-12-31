@@ -65,8 +65,6 @@
     <string name="root_confirm_title">Root this phone?</string>
     <string name="root_confirm_message">Verified device: %1$s\nBuild: %2$s\nKernel: %3$s\n\nThis runs the open-source exploit and starts Temp Root. Nothing is flashed. A reboot restores stock.\n\nTap Cancel to stop and change nothing.</string>
     <string name="root_confirm_positive">Root</string>
-    <string name="s10e_warning_title">S10e warning</string>
-    <string name="s10e_double_root_warning">Do not press Root again while root is already active. It can reboot the S10e. This will be fixed in the next update.</string>
 
     <string name="superuser_request_title">Superuser request</string>
     <string name="superuser_request_message">This app asks for root access through Temp Root. Access ends when the phone reboots.</string>

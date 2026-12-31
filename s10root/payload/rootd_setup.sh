@@ -138,16 +138,33 @@ fi
 
 # Give app processes the same mirror: enter each zygote mount namespace
 # (new apps copy it at fork) so /system/bin/su and the client are visible.
-# Run the helper via the stock-named blkid slot (DEFEX kills other paths).
+# Also enter this app's own namespace so its status check and root shell
+# work before a restart. Run the helper via the stock-named blkid slot
+# (DEFEX kills other paths).
 $T mount --bind "$D/s10binmgr" "$MHOST" || { echo "rootd: bind ns helper failed"; exit 1; }
 for zp in $($T pidof zygote64) $($T pidof zygote); do
   case "$zp" in ''|*[!0-9]*) continue ;; esac
   "$MHOST" --ns "$zp" /dev/.s10mgr/orig "$D/s10su"
   echo "rootd: zygote ns $zp rc=$?"
 done
+APP_PID=$($T cat /sdcard/.s10root-app.pid 2>/dev/null | $T head -n 1)
+$T rm -f /sdcard/.s10root-app.pid 2>/dev/null
+case "$APP_PID" in
+  ''|*[!0-9]*) ;;
+  *)
+    APP_CMD=$($T tr '\0' '\n' < "/proc/$APP_PID/cmdline" 2>/dev/null | $T head -n 1)
+    case "$APP_CMD" in
+      com.beyond1q.s10root|com.beyond1q.s10root:*)
+        "$MHOST" --ns "$APP_PID" /dev/.s10mgr/orig "$D/s10su"
+        echo "rootd: app ns $APP_PID rc=$?"
+        ;;
+      *) echo "rootd: app ns skipped pid $APP_PID" ;;
+    esac
+    ;;
+esac
 $T umount -l "$MHOST" 2>/dev/null
 $T mount --bind "$ORIG/blkid" "$MHOST" 2>/dev/null
-echo "rootd: restart apps that were already running before root"
+echo "rootd: restart other apps that were already running before root"
 
 echo "rootd: daemon pid $DPID, client at $CHOST"
 echo rootd_setup_done
