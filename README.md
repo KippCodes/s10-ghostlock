@@ -45,9 +45,10 @@ temporary root for the samsung galaxy s10 (`SM-G973U1`, `SM-G973U`) and s10e (`S
   [jedederrick-hash](https://github.com/jedederrick-hash) on
   [#1](https://github.com/KippCodes/s10-ghostlock/issues/1); it has not been
   tested on an S10e by the maintainer.
-- The `SM-G973U1` `G973U1UEU9IXJ1` target uses offsets from its stock boot
-  image. Its kernel config, exploit-used symbols, task layout, and perf windows
-  match `G973U1UEU9IXE1`, but it has not been tested on a phone.
+- The `SM-G973U1` `G973U1UEU9IXJ1` target, added in v1.2.3, uses offsets from
+  its stock boot image. Its kernel config, exploit-used symbols, task layout,
+  and perf windows match `G973U1UEU9IXE1`, but it is not yet confirmed on a
+  phone running that build.
 - Other models, builds, and kernels are not supported.
 - Deep suspend, repeated reboots, and the Allow/Deny prompt return were tested
   on the `SM-G973U1` target device for v1.2.0 (see
@@ -64,8 +65,9 @@ temporary root for the samsung galaxy s10 (`SM-G973U1`, `SM-G973U`) and s10e (`S
 
 - `SM-G973U1` (`beyond1qlteue`), build `SP1A.210812.016.G973U1UEU9IXE1`, kernel `4.14.190-25741239-abG973U1UEU9IXE1`.
 - `SM-G973U1` (`beyond1qlteue`), build `SP1A.210812.016.G973U1UEU9IXJ1`, kernel `4.14.190-25741239-abG973U1UEU9IXJ1`.
+- `SM-G973U` (`beyond1qlte`), build `SP1A.210812.016.G973USQU9IXE2`, kernel `4.14.190-25741239-abG973USQU9IXE2`.
 - `SM-G970U` (`beyond0qlte`), build `SP1A.210812.016.G970USQU9IXE2`, kernel `4.14.190-25741239-abG970USQU9IXE2`.
-- experimental. it builds, and the one-tap root flow works on the `SM-G973U1` target (v1.2.0). s10e support is in the normal build from v1.2.1. the s10e result is a tester report from [jedederrick-hash](https://github.com/jedederrick-hash) on [#1](https://github.com/KippCodes/s10-ghostlock/issues/1); i haven't tested an s10e myself. the `G973U1UEU9IXJ1` target uses offsets from its stock boot image; its symbols and layout match `G973U1UEU9IXE1`, but it is untested on a phone.
+- experimental. it builds, and the one-tap root flow works on the `SM-G973U1` target (v1.2.0). s10e support is in the normal build from v1.2.1. the s10e result is a tester report from [jedederrick-hash](https://github.com/jedederrick-hash) on [#1](https://github.com/KippCodes/s10-ghostlock/issues/1); i haven't tested an s10e myself. the `G973U1UEU9IXJ1` target, added in v1.2.3, uses offsets from its stock boot image; its exploit-used symbols and layout match `G973U1UEU9IXE1`, but it is not yet confirmed on a phone.
 - other models, builds, and kernels aren't supported.
 - deep suspend, repeated reboots, and the Allow/Deny prompt return were tested on the `SM-G973U1` for v1.2.0 (see [tested behavior](#tested-behavior)). root attempts can still miss at random and reboot the phone, and long-run stability isn't verified. see [`s10ghostlock-port/README.md`](s10ghostlock-port/README.md) and [safety and limitations](#safety-and-limitations).
 
@@ -235,8 +237,9 @@ S10e by the maintainer):
 
 On the `SM-G973U1` build `G973U1UEU9IXJ1`:
 
-- Not tested on a phone. The stock kernel config, exploit-used symbols, task
-  offsets, and perf windows match `G973U1UEU9IXE1`.
+- Added in v1.2.3. Not yet confirmed on a phone running this build. The stock
+  kernel config, exploit-used symbols, task offsets, and perf windows match
+  `G973U1UEU9IXE1`.
 
 These results come from one `SM-G973U1` device and one tester `SM-G970U`
 device; the `SM-G973U` target has also been tested on a phone and rooted

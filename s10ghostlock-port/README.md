@@ -55,8 +55,8 @@ The `SM-G973U` target has been tested on a phone and rooted successfully. Its
 symbols were extracted from the matching `G973USQU9IXE2` vmlinux; its symbol
 layout and perf windows match the `SM-G973U1` builds.
 
-The `SM-G973U1` `G973U1UEU9IXJ1` target symbols and perf windows were
-extracted from the stock `G973U1UEU9IXJ1` boot image. Its kernel config,
+The `SM-G973U1` `G973U1UEU9IXJ1` target (added in v1.2.3) has symbols and perf
+windows extracted from the stock `G973U1UEU9IXJ1` boot image. Its kernel config,
 exploit-used symbols, task offsets, and perf windows match `G973U1UEU9IXE1`;
 it has not been tested on a phone.
 

@@ -117,30 +117,30 @@ jobs:
         run: |
           TAG="${GITHUB_REF_NAME}"
           NOTES="$RUNNER_TEMP/release-notes.md"
-          cat > "$NOTES" <<EOF
-          ## S10 Root v${VERSION_NAME}
+          cat > "$NOTES" <<'EOF'
+          ## S10 Root v__VERSION_NAME__
 
-          Built automatically from tag ${TAG}.
+          Built automatically from tag __TAG__.
 
-          - APK: s10root-${VERSION_NAME}.apk
+          - APK: s10root-__VERSION_NAME__.apk
           - Package: com.beyond1q.s10root
           - Targets:
             - SM-G973U1, build SP1A.210812.016.G973U1UEU9IXE1 (Galaxy S10)
-            - SM-G973U1, build SP1A.210812.016.G973U1UEU9IXJ1 (Galaxy S10)
+            - SM-G973U1, build SP1A.210812.016.G973U1UEU9IXJ1 (Galaxy S10; not yet tested on hardware)
             - SM-G973U, build SP1A.210812.016.G973USQU9IXE2 (Galaxy S10)
             - SM-G970U, build SP1A.210812.016.G970USQU9IXE2 (Galaxy S10e)
           - Requires Android 12+, Shizuku in shell mode, and All files access
 
           ### What changed
 
-          - Added Galaxy S10 (SM-G973U, build G973USQU9IXE2) support to the normal build. One APK now selects S10 or S10e kernel offsets at runtime from the kernel release.
-          - Added Galaxy S10 (SM-G973U1, build G973U1UEU9IXJ1) support. Its offsets come from the stock boot image and match G973U1UEU9IXE1; not yet tested on a phone.
-          - The shell service now reports `root is already active` and exits 0 before it stages the payload, clears markers, or launches the exploit again, so pressing Root during an active session does not start a second run. The S10e second-press and Ready-screen fixes are pending S10e confirmation.
-          - Root setup now applies the `/system/bin` mirror to the running app's mount namespace, and the app keeps the confirmed `Root active` state after a successful flow without a restart.
+          - Added Galaxy S10 (SM-G973U1, build G973U1UEU9IXJ1) support in v1.2.3. Its offsets come from the stock boot image and match G973U1UEU9IXE1; it is not yet confirmed on a phone running that build.
+          - Includes the v1.2.2 fixes: the shell service now reports `root is already active` and exits 0 before it stages the payload, clears markers, or launches the exploit again, so pressing Root during an active session does not start a second run. Root setup now applies the `/system/bin` mirror to the running app's mount namespace, and the app keeps the confirmed `Root active` state after a successful flow without a restart. These S10e second-press and Ready-screen fixes are pending S10e confirmation.
+          - Galaxy S10 (SM-G973U, build G973USQU9IXE2) support is in the normal build. One APK selects the target at runtime from the kernel release.
           - The SM-G970U result is a tester report from [jedederrick-hash](https://github.com/jedederrick-hash) on [issue #1](https://github.com/KippCodes/s10-ghostlock/issues/1), not tested on an S10e by the maintainer. With the s10e-test-1 test build, temporary root worked on the first try: uid 0, SELinux permissive, bootloader locked, Knox 0, verified boot green, and vbmeta unchanged.
 
           **Experimental software.** A wrong build or bad offset can crash or reboot the phone. Nothing is flashed; a reboot restores stock.
           EOF
+          sed -i "s|__VERSION_NAME__|${VERSION_NAME}|g; s|__TAG__|${TAG}|g" "$NOTES"
           gh release create "$TAG" "dist/s10root-${VERSION_NAME}.apk" "dist/SHA256SUMS" \
             --title "S10 Root v${VERSION_NAME}" \
             --notes-file "$NOTES" \
