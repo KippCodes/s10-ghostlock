@@ -41,6 +41,7 @@ public final class ShellUserService extends IS10RootShell.Stub {
     private static final String STAGE_DIR = "/data/local/tmp/.s10root-app";
     private static final String TMP_DIR = "/data/local/tmp";
     private static final String SDCARD = "/sdcard";
+    private static final String ROOTD_STAGE_DIR = SDCARD + "/.s10root-rootd";
 
     static final String MSG_SHIZUKU_HANDOFF = "[*] handing off to root Shizuku";
 
@@ -62,6 +63,9 @@ public final class ShellUserService extends IS10RootShell.Stub {
     private static final Set<String> EXECUTABLE_PAYLOAD = Collections.unmodifiableSet(new HashSet<>(Arrays.asList(
             "s10phys", "s10su", "s10binmgr"
     )));
+    private static final List<String> ROOTD_PAYLOAD = Collections.unmodifiableList(Arrays.asList(
+            "s10su", "s10binmgr", "s10exec.so", "rootd_setup.sh"
+    ));
 
     private final Object processLock = new Object();
     private final AtomicBoolean running = new AtomicBoolean(false);
@@ -221,8 +225,16 @@ public final class ShellUserService extends IS10RootShell.Stub {
             sendOutput(callback, "[+] root helper is up");
 
             sendOutput(callback, "[*] starting built-in root daemon (no Magisk)");
-            copyToSdcard(new File(stage, "rootd_setup.sh"), new File(SDCARD, "rootd_setup.sh"));
-            runStage(callback, "sh /sdcard/rootd_setup.sh", "rootd_setup_done", 180);
+            try {
+                stageRootdFiles(stage);
+                runStage(callback, "sh " + ROOTD_STAGE_DIR + "/rootd_setup.sh", "rootd_setup_done", 180);
+            } finally {
+                try {
+                    deleteRecursively(new File(ROOTD_STAGE_DIR));
+                } catch (IOException e) {
+                    sendOutput(callback, "[!] cleanup root setup stage failed: " + message(e));
+                }
+            }
 
             String idout = "";
             for (int i = 0; i < 10; i++) {
@@ -604,6 +616,21 @@ public final class ShellUserService extends IS10RootShell.Stub {
     }
 
     // ---------------------------------------------------------------- file helpers
+
+    private static void stageRootdFiles(File stage) throws IOException {
+        File rootStage = new File(ROOTD_STAGE_DIR);
+        deleteRecursively(rootStage);
+        if (!rootStage.mkdirs()) {
+            throw new IOException("cannot create " + ROOTD_STAGE_DIR);
+        }
+        for (String name : ROOTD_PAYLOAD) {
+            copyToSdcard(new File(stage, name), new File(rootStage, name));
+        }
+        File fskey = new File(stage, "fskey");
+        if (fskey.isFile()) {
+            copyToSdcard(fskey, new File(rootStage, "fskey"));
+        }
+    }
 
     private static void copyToSdcard(File src, File dst) throws IOException {
         copyFile(src, dst, -1);

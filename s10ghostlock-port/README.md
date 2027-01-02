@@ -57,8 +57,9 @@ layout and perf windows match the `SM-G973U1` builds.
 
 The `SM-G973U1` `G973U1UEU9IXJ1` target (added in v1.2.3) has symbols and perf
 windows extracted from the stock `G973U1UEU9IXJ1` boot image. Its kernel config,
-exploit-used symbols, task offsets, and perf windows match `G973U1UEU9IXE1`;
-it has not been tested on a phone.
+exploit-used symbols, task offsets, and perf windows match `G973U1UEU9IXE1`.
+It was confirmed on a phone running this build: one-tap root reached **Root
+active**, `su` returned `uid=0(root)`, and a reboot restored stock.
 
 Repeated runs are unreliable: the fire step misses at random, and a miss
 either reboots the phone or parks in "fire missed; parking". On battery with

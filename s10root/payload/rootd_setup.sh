@@ -4,7 +4,9 @@
 # starts the daemon, and installs /system_ext/bin/su as a second wrapper.
 T=/vendor/bin/toybox_vendor
 D=/dev/.s10root
-STAGE=/data/local/tmp/.s10root-app
+# The root helper runs in kernel context without the fscrypt key for /data,
+# so read the staged payload from /sdcard instead.
+STAGE=/sdcard/.s10root-rootd
 ORIG=/system_ext/bin/.s10orig
 DHOST=/system/bin/fsck.exfat
 CHOST=/system/bin/mkfs.exfat

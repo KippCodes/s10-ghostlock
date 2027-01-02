@@ -126,14 +126,15 @@ jobs:
           - Package: com.beyond1q.s10root
           - Targets:
             - SM-G973U1, build SP1A.210812.016.G973U1UEU9IXE1 (Galaxy S10)
-            - SM-G973U1, build SP1A.210812.016.G973U1UEU9IXJ1 (Galaxy S10; not yet tested on hardware)
+            - SM-G973U1, build SP1A.210812.016.G973U1UEU9IXJ1 (Galaxy S10)
             - SM-G973U, build SP1A.210812.016.G973USQU9IXE2 (Galaxy S10)
             - SM-G970U, build SP1A.210812.016.G970USQU9IXE2 (Galaxy S10e)
           - Requires Android 12+, Shizuku in shell mode, and All files access
 
           ### What changed
 
-          - Added Galaxy S10 (SM-G973U1, build G973U1UEU9IXJ1) support in v1.2.3. Its offsets come from the stock boot image and match G973U1UEU9IXE1; it is not yet confirmed on a phone running that build.
+          - Added Galaxy S10 (SM-G973U1, build G973U1UEU9IXJ1) support. Its offsets come from the stock boot image and match G973U1UEU9IXE1. Confirmed on a phone running that build: one-tap root reached Root active, `su` returned `uid=0(root)`, SELinux was permissive, the bootloader stayed locked, verified boot stayed green, and the warranty bit stayed 0. A reboot restored stock.
+          - Fixed built-in root daemon setup when the root helper cannot read fscrypt-protected files in `/data/local/tmp`. The app now stages the root setup payload through `/sdcard` and removes the stage directory after setup.
           - Includes the v1.2.2 fixes: the shell service now reports `root is already active` and exits 0 before it stages the payload, clears markers, or launches the exploit again, so pressing Root during an active session does not start a second run. Root setup now applies the `/system/bin` mirror to the running app's mount namespace, and the app keeps the confirmed `Root active` state after a successful flow without a restart. These S10e second-press and Ready-screen fixes are pending S10e confirmation.
           - Galaxy S10 (SM-G973U, build G973USQU9IXE2) support is in the normal build. One APK selects the target at runtime from the kernel release.
           - The SM-G970U result is a tester report from [jedederrick-hash](https://github.com/jedederrick-hash) on [issue #1](https://github.com/KippCodes/s10-ghostlock/issues/1), not tested on an S10e by the maintainer. With the s10e-test-1 test build, temporary root worked on the first try: uid 0, SELinux permissive, bootloader locked, Knox 0, verified boot green, and vbmeta unchanged.

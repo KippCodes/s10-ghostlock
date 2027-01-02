@@ -8,9 +8,9 @@ starts its own root daemon (`s10su`).
 
 Nothing is flashed. The bootloader stays locked. A reboot restores stock.
 
-The `SM-G970U` test result is tester reported; the `SM-G973U1`
-`G973U1UEU9IXJ1` target (added in v1.2.3) has not been tested on a phone. See
-the [root README](../README.md#tested-behavior).
+The `SM-G970U` test result is tester reported. The `SM-G973U1`
+`G973U1UEU9IXJ1` target (added in v1.2.3) was confirmed on a phone. See the
+[root README](../README.md#tested-behavior).
 
 For screenshots, target requirements, All files access setup, toolchain
 settings, test results, and known issues, see the [root README](../README.md).
