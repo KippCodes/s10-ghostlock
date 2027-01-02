@@ -46,6 +46,7 @@ public final class ShellUserService extends IS10RootShell.Stub {
 
     private static final String[][] SUPPORTED_TARGETS = {
             {"SM-G973U1", "G973U1UEU9IXE1", "4.14.190-25741239-abG973U1UEU9IXE1"},
+            {"SM-G973U1", "G973U1UEU9IXJ1", "4.14.190-25741239-abG973U1UEU9IXJ1"},
             {"SM-G973U", "G973USQU9IXE2", "4.14.190-25741239-abG973USQU9IXE2"},
             {"SM-G970U", "G970USQU9IXE2", "4.14.190-25741239-abG970USQU9IXE2"},
     };
@@ -288,7 +289,7 @@ public final class ShellUserService extends IS10RootShell.Stub {
             if (!modelKnown) {
                 throw new IOException("unsupported model '" + model + "' (expected SM-G973U1, SM-G973U, or SM-G970U)");
             }
-            throw new IOException("unsupported build '" + display + "' (expected G973U1UEU9IXE1, G973USQU9IXE2, or G970USQU9IXE2)");
+            throw new IOException("unsupported build '" + display + "' (expected G973U1UEU9IXE1, G973U1UEU9IXJ1, G973USQU9IXE2, or G970USQU9IXE2)");
         }
         if (!expectedKernel.equals(kernel)) {
             throw new IOException("unsupported kernel '" + kernel + "' (expected " + expectedKernel + ")");

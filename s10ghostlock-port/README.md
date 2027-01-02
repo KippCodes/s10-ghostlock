@@ -1,6 +1,6 @@
 # S10 GhostLock port
 
-Open-source C port of the GhostLock (CVE-2026-43499) exploit chain for three
+Open-source C port of the GhostLock (CVE-2026-43499) exploit chain for four
 Samsung Galaxy S10/S10e firmware builds. One binary selects the target at
 runtime from the kernel release string in `/proc/version`.
 
@@ -9,6 +9,9 @@ Targets (exact):
 - Galaxy S10: model `SM-G973U1` (`beyond1qlteue`), build
   `SP1A.210812.016.G973U1UEU9IXE1`, kernel
   `4.14.190-25741239-abG973U1UEU9IXE1` (May 9 2024 KST)
+- Galaxy S10: model `SM-G973U1` (`beyond1qlteue`), build
+  `SP1A.210812.016.G973U1UEU9IXJ1`, kernel
+  `4.14.190-25741239-abG973U1UEU9IXJ1` (Oct 3 2024 KST)
 - Galaxy S10: model `SM-G973U` (`beyond1qlte`), build
   `SP1A.210812.016.G973USQU9IXE2`, kernel
   `4.14.190-25741239-abG973USQU9IXE2` (May 9 2024 KST)
@@ -50,7 +53,12 @@ shared; the symbol table and `rb_insert_color` perf window differ.
 
 The `SM-G973U` target has been tested on a phone and rooted successfully. Its
 symbols were extracted from the matching `G973USQU9IXE2` vmlinux; its symbol
-layout and perf windows match the `SM-G973U1` build.
+layout and perf windows match the `SM-G973U1` builds.
+
+The `SM-G973U1` `G973U1UEU9IXJ1` target symbols and perf windows were
+extracted from the stock `G973U1UEU9IXJ1` boot image. Its kernel config,
+exploit-used symbols, task offsets, and perf windows match `G973U1UEU9IXE1`;
+it has not been tested on a phone.
 
 Repeated runs are unreliable: the fire step misses at random, and a miss
 either reboots the phone or parks in "fire missed; parking". On battery with
@@ -72,7 +80,8 @@ not verified. Do not treat this port as a stable daily-driver root solution.
   - leaves a root-capable shell context that can run the app's setup script
 
 The matching kernel symbols are recorded in
-`src/offsets_s10_g973u1ueu9ixe1.h` (S10 SM-G973U1),
+`src/offsets_s10_g973u1ueu9ixe1.h` (S10 SM-G973U1 IXE1),
+`src/offsets_s10_g973u1ueu9ixj1.h` (S10 SM-G973U1 IXJ1),
 `src/offsets_s10_g973usqu9ixe2.h` (S10 SM-G973U), and
 `src/offsets_s10e_g970usqu9ixe2.h` (S10e). Per-target runtime data is in
 `src/target.c`.
@@ -84,9 +93,10 @@ for this firmware with rebuildable source. Some interfaces, structure offsets, a
 protocol details were documented from the behavior and layout of that binary
 on the target device, alongside public GhostLock research. The SM-G973U
 symbols and perf windows were taken from the matching `G973USQU9IXE2`
-vmlinux, and the S10e symbols and perf windows were taken from the stock
-`G970USQU9IXE2` boot image. No closed binary, firmware image, or decompiler
-output is included in this repository.
+vmlinux, the SM-G973U1 IXJ1 symbols and perf windows from the stock
+`G973U1UEU9IXJ1` boot image, and the S10e symbols and perf windows from the
+stock `G970USQU9IXE2` boot image. No closed binary, firmware image, or
+decompiler output is included in this repository.
 
 ## Build
 

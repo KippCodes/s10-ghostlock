@@ -37,7 +37,7 @@
     <string name="root_desc_idle">No Temp Root session is active. This runs the open-source exploit and starts Temp Root. A reboot restores stock.</string>
     <string name="root_desc_running">Temp Root is starting. Keep this screen open and do not touch the phone.</string>
     <string name="root_desc_rooted">Root is active. Nothing is flashed; a reboot restores stock.</string>
-    <string name="root_desc_not_supported">This app verifies only SM-G973U1 build G973U1UEU9IXE1, SM-G973U build G973USQU9IXE2, and SM-G970U build G970USQU9IXE2. It will not run on this phone.</string>
+    <string name="root_desc_not_supported">This app verifies only SM-G973U1 builds G973U1UEU9IXE1 and G973U1UEU9IXJ1, SM-G973U build G973USQU9IXE2, and SM-G970U build G970USQU9IXE2. It will not run on this phone.</string>
     <string name="root_desc_failed">The last attempt did not finish. Reboot the phone to recover, then try again. Nothing was flashed.</string>
     <string name="action_root">Root this phone</string>
     <string name="action_rooting">Rooting…</string>
